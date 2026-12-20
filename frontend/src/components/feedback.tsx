@@ -1,0 +1,88 @@
+import type { Grade } from "@/lib/types";
+import { CopyButton } from "./controls";
+import { SourceDialog } from "./evidence";
+import { BookOpen, ChevronDown } from "lucide-react";
+export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
+  const pillars = Object.entries(g.irac_breakdown || {});
+  const text = [
+    title,
+    g.score + " / " + g.max_marks,
+    g.feedback,
+    ...pillars.map(
+      ([k, v]) => k + " " + v.score + "/" + v.max_score + " — " + v.critique,
+    ),
+    ...(g.missing_elements || []),
+    g.improvement_advice,
+    g.model_answer,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    <article className="paper flow answer">
+      <div className="between row">
+        <h2>{title}</h2>
+        <span className="score">
+          {g.score} / {g.max_marks}
+        </span>
+      </div>
+      {g.input_mode !== "text" && (
+        <div className="inset">
+          <b>Extracted text</b>
+          <p>{g.extracted_answer}</p>
+          <small>
+            Check for recognition errors before interpreting the score.
+          </small>
+        </div>
+      )}
+      {g.feedback && <p>{g.feedback}</p>}
+      {pillars.map(([name, item]) => (
+        <section key={name} className="rubric">
+          <div className="between">
+            <b className="capitalize">{name}</b>
+            <span>
+              {item.score} / {item.max_score}
+            </span>
+          </div>
+          <progress value={item.score} max={item.max_score} aria-label={name} />
+          <p>{item.critique}</p>
+        </section>
+      ))}
+      {!!g.missing_elements?.length && (
+        <section>
+          <h3>Missing elements</h3>
+          <ul>
+            {g.missing_elements.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {g.improvement_advice && (
+        <section>
+          <h3>How to improve</h3>
+          <p>{g.improvement_advice}</p>
+        </section>
+      )}
+      {g.model_answer && (
+        <details>
+          <summary>
+            Model answer <ChevronDown />
+          </summary>
+          <p>{g.model_answer}</p>
+        </details>
+      )}
+      <p className="muted">
+        AI practice feedback can contain mistakes. Check section references
+        against the Act.
+      </p>
+      <div className="row">
+        <CopyButton text={text} label="Copy feedback" />
+        {!!g.citation_details?.length && (
+          <SourceDialog items={g.citation_details}>
+            <BookOpen /> View grading sources ({g.citation_details.length})
+          </SourceDialog>
+        )}
+      </div>
+    </article>
+  );
+}

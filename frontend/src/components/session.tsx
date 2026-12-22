@@ -93,9 +93,11 @@ export function Skeleton() {
 export function Gate({
   children,
   account = false,
+  signedOutMessage,
 }: {
   children: ReactNode;
   account?: boolean;
+  signedOutMessage?: string;
 }) {
   const { profile, error, refresh, draft } = useSession();
   const url = usePathname();
@@ -112,11 +114,17 @@ export function Gate({
   const signed = !!profile.user;
   if (signed && (account || profile.access)) return children;
   return (
-    <section className="paper flow gate">
+    <section
+      className={
+        "paper flow gate" +
+        (!signed && signedOutMessage ? " centered-gate" : "")
+      }
+    >
       <LockKeyhole className="teal" size={26} />
       <h2>{signed ? "Tutor access required" : "Sign in to continue"}</h2>
       <p>
-        {profile.notice ||
+        {(!signed && signedOutMessage) ||
+          profile.notice ||
           (account
             ? "View your profile and study access."
             : "Law Tutor, quizzes and IRAC feedback require an account with study access.")}

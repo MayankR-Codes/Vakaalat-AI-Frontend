@@ -15,16 +15,28 @@ export default function Mapper() {
   const [data, show] = useState<Mapping[]>();
   const { prefill } = useSession();
   const task = useTask();
+  function switchMode(next: boolean) {
+    if (fields === next) return;
+    task.cancel();
+    task.setError(undefined);
+    show(undefined);
+    toggle(next);
+  }
+  const button = (
+    <Button type="submit" disabled={!!task.busy}>
+      <Search /> Find mapping
+    </Button>
+  );
   return (
-    <>
+    <div className="mapper">
       <PageTitle
         title="Law Mapper"
         desc="Look up a section in either direction across the old and new criminal laws."
       />
       <form
-        className="paper flow"
         onSubmit={(e) => {
           e.preventDefault();
+          if (task.busy) return;
           show(undefined);
           task.run(
             "Finding sections",
@@ -40,31 +52,36 @@ export default function Mapper() {
           );
         }}
       >
-        <div className="row">
+        <div
+          className="map-switch"
+          role="group"
+          aria-label="Search mode"
+          data-fields={fields}
+        >
           <button
-            className="chip"
             type="button"
             aria-pressed={!fields}
-            onClick={() => toggle(false)}
+            onClick={() => switchMode(false)}
           >
             Quick search
           </button>
           <button
-            className="chip"
             type="button"
             aria-pressed={fields}
-            onClick={() => toggle(true)}
+            onClick={() => switchMode(true)}
           >
             Act and section
           </button>
         </div>
         {fields ? (
-          <div className="columns">
+          <div className="map-fields">
             <label>
               Act
               <select value={act} onChange={(e) => choose(e.target.value)}>
                 {["IPC", "BNS", "CrPC", "BNSS", "IEA", "BNSA"].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option value={v} key={v}>
+                    {v === "BNSA" ? "BSA" : v}
+                  </option>
                 ))}
               </select>
             </label>
@@ -79,48 +96,50 @@ export default function Mapper() {
                 onChange={(e) => number(e.target.value)}
               />
             </label>
+            {button}
           </div>
         ) : (
-          <>
-            <label>
-              Section or keyword
-              <input
-                required
-                pattern=".*\S.*"
-                value={query}
-                placeholder="IPC 420"
-                onChange={(e) => set(e.target.value)}
-                maxLength={150}
-              />
-            </label>
-            <div className="row">
-              <small>Try</small>
-              {["IPC 420", "BNSS 173", "IEA 65B"].map((q) => (
-                <button
-                  type="button"
-                  key={q}
-                  className="chip"
-                  onClick={() => set(q)}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          </>
+          <div className="map-bar">
+            <input
+              aria-label="Section or keyword"
+              required
+              pattern=".*\S.*"
+              value={query}
+              placeholder="Section or keyword"
+              onChange={(e) => set(e.target.value)}
+              maxLength={150}
+            />
+            {button}
+          </div>
         )}
-        <Button type="submit" disabled={!!task.busy}>
-          <Search />
-          Find mapping
-        </Button>
-        <Status task={task} />
+        <div className="map-examples">
+          <small>Try</small>
+          {["IPC 420", "BNSS 173", "IEA 65B"].map((q) => (
+            <button
+              type="button"
+              key={q}
+              className="chip"
+              onClick={() => {
+                if (fields) {
+                  const [law, sec] = q.split(" ");
+                  choose(law);
+                  number(sec);
+                } else set(q);
+              }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+        <p className="muted map-note">
+          This curated crosswalk covers selected sections. Wording and scope can
+          differ between Acts.
+        </p>
+        <Status task={task} cancelable />
       </form>
-      <p className="muted note">
-        This curated crosswalk covers selected sections. Wording and scope can
-        differ between Acts.
-      </p>
-      <div aria-live="polite" className="flow">
+      <div aria-live="polite" className="map-results flow">
         {data?.length === 0 && (
-          <div className="paper">
+          <div className="map-empty">
             <h2>No matches found</h2>
             <p>
               Check the Act abbreviation and section or try a broader keyword.
@@ -128,13 +147,13 @@ export default function Mapper() {
           </div>
         )}
         {data?.map((m, i) => (
-          <article key={i} className="paper flow">
+          <article key={i} className="map-match">
             <h2>{m.title}</h2>
-            <div className="columns">
+            <div className="map-pair">
               {[m.old_label, m.new_label].map((label, n) => (
-                <div key={label} className="inset flow">
+                <div key={n}>
                   <small>{n ? "New law" : "Old law"}</small>
-                  <h3>{label}</h3>
+                  <h3>{label.replace(/^BNSA\b/, "BSA")}</h3>
                   {label.includes("Section") && (
                     <Link
                       className="inline-link"
@@ -156,6 +175,6 @@ export default function Mapper() {
           </article>
         ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -140,9 +140,9 @@ export default function Page() {
     <>
       <PageTitle
         title="IRAC Answer Coach"
-        desc="Practise Issue, Rule, Application and Conclusion with a four-part critique out of 10."
+        desc="Write an answer using Issue, Rule, Application and Conclusion. Get feedback on each part and a score out of 10."
       />
-      <Gate>
+      <Gate signedOutMessage="Sign in with an account that has study access to get IRAC feedback.">
         <Coach />
       </Gate>
     </>

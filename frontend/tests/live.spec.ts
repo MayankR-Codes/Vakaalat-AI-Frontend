@@ -53,7 +53,7 @@ test("register, access, activation, tutor, sources, modes, sign out and login", 
   await p.getByText("Open Law Tutor", { exact: true }).click();
   await p.getByText("Create account", { exact: true }).click();
   await p.getByLabel("Full name").fill(user.full_name);
-  await p.getByLabel("Email address").fill(user.email);
+  await p.getByLabel("Email", { exact: true }).fill(user.email);
   await p.getByLabel("Password", { exact: true }).fill(user.password);
   await button(p, "Create account").click();
   await expect(p.getByText("Tutor access required")).toBeVisible();
@@ -93,12 +93,12 @@ test("register, access, activation, tutor, sources, modes, sign out and login", 
   await button(p, "Sign out").click();
   await expect(p).toHaveURL(/\/$/);
   await p.goto("/login?next=/app/quiz/history");
-  await p.getByLabel("Email address").fill(user.email);
+  await p.getByLabel("Email", { exact: true }).fill(user.email);
   await p.getByLabel("Password", { exact: true }).fill(user.password);
   await button(p, "Sign in").click();
   await expect(p.getByText("No attempts yet")).toBeVisible();
 });
-test("incident, playback, microphone fallback, review and direct audio", async ({
+test("incident, playback, microphone fallback and transcript review", async ({
   page: p,
 }, info) => {
   await p.goto("/app/offense");
@@ -119,9 +119,11 @@ test("incident, playback, microphone fallback, review and direct audio", async (
   await p
     .locator(".answer audio")
     .evaluate((el: HTMLAudioElement) => el.pause());
-  await p.getByText("Use voice instead").click();
+  await p.context().clearPermissions();
   await button(p, "Record audio").click();
-  await expect(p.getByText(/Microphone unavailable/)).toBeVisible();
+  await expect(
+    p.getByText(/Microphone (unavailable|access denied)/),
+  ).toBeVisible();
   const speech = await p.request.post("/api/v1/audio/synthesize", {
     headers: { Origin: process.env.WEB_URL || "http://127.0.0.1:3000" },
     data: {
@@ -136,9 +138,8 @@ test("incident, playback, microphone fallback, review and direct audio", async (
     mimeType: "audio/mpeg",
     buffer: await speech.body(),
   });
-  await button(p, "Transcribe to editable text").click();
   await expect(p.getByLabel("What happened?")).toHaveValue(/bag/i, slow);
-  await button(p, "Analyse audio directly").click();
+  await button(p, "Analyse incident").click();
   await expect(p.locator(".source-panel")).toBeVisible(slow);
 });
 test("single file, typed quiz, partial denominator and history", async ({

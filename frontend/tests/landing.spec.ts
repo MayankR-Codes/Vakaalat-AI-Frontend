@@ -17,8 +17,13 @@ test("responsive landing and sample question handoff", async ({
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
   }
-  await page.getByLabel("Select sample question").selectOption("2");
+  await expect(page.locator(".tools-list > a")).toHaveCount(5);
+  await expect(page.locator("#example-source")).toContainText(
+    "Section 2(t) · PDF page 3",
+  );
   await page.getByRole("link", { name: "Try it" }).click();
-  await expect(page.getByRole("blockquote")).toContainText("What counts as snatching?");
+  await expect(page.getByRole("blockquote")).toContainText(
+    "What replaced IPC Section 420?",
+  );
   expect(errors).toEqual([]);
 });

@@ -143,7 +143,7 @@ test("fixture · normalized mode, cancellation, retained draft, fallback sources
   await expect(p.locator(".source-panel")).toContainText("Only a source label");
 });
 
-test("fixture · local recording, preview and track cleanup", async ({
+test("fixture · recording appends to the current draft and releases the microphone", async ({
   page: p,
 }) => {
   await p.addInitScript(() => {
@@ -165,24 +165,45 @@ test("fixture · local recording, preview and track cleanup", async ({
         audioTracks.every((t) => t.readyState === "ended"),
     });
   });
+  let requests = 0;
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await p.route("**/api/v1/audio/transcribe", async (route) => {
+    requests++;
+    expect(route.request().postDataBuffer()?.length).toBeGreaterThan(200);
+    await pending;
+    await route.fulfill({
+      json: { text: "मेरा बैग चोरी हो गया।", detected_language: "hi" },
+    });
+  });
+  await p.route("**/api/v1/offense/identify*", async (route) => {
+    requests++;
+    await route.abort();
+  });
   await p.goto("/app/offense");
   await p.waitForLoadState("networkidle");
-  await p.getByText("Use voice instead").click();
-  await p.getByText("Record audio").click();
-  await expect(p.getByText("Recording 0:01")).toBeVisible();
-  await p.getByText("Stop", { exact: true }).click();
-  await expect(p.getByLabel("Recording preview")).toBeVisible();
-  await expect(p.getByText(/recording\.webm/)).toBeVisible();
+  const mic = p.getByRole("button", { name: "Record audio" });
+  const draft = p.getByLabel("What happened?");
+  await draft.fill("Yesterday");
+  await mic.click();
+  await expect(p.getByRole("timer")).toContainText("0:01");
+  await p.getByRole("button", { name: "Stop" }).click();
+  await expect(p.getByText("Transcribing")).toBeVisible();
+  await draft.fill("Yesterday morning");
+  finish();
+  await expect(draft).toHaveValue("Yesterday morning मेरा बैग चोरी हो गया।");
   const stopped = () =>
     p.evaluate(() =>
       (window as unknown as { tracksStopped: () => boolean }).tracksStopped(),
     );
   expect(await stopped()).toBe(true);
-  await p.getByText("Remove", { exact: true }).click();
-  await expect(p.getByLabel("Recording preview")).toHaveCount(0);
-  await p.getByText("Record audio").click();
-  await p.getByText("Discard").click();
+  await mic.click();
+  await p.getByRole("button", { name: "Cancel" }).click();
   expect(await stopped()).toBe(true);
+  await expect(draft).toHaveValue("Yesterday morning मेरा बैग चोरी हो गया।");
+  expect(requests).toBe(1);
 });
 test("fixture · false, unknown and missing evidence stay distinct", async ({
   page: p,
@@ -208,7 +229,7 @@ test("fixture · false, unknown and missing evidence stay distinct", async ({
   await p.goto("/app/offense");
   await p.waitForLoadState("networkidle");
   await p.getByText("Bag theft").click();
-  await p.getByText("Analyse incident").click();
+  await p.getByRole("button", { name: "Analyse incident" }).click();
   await expect(p.locator(".answer")).toContainText("Bailable — No");
   await expect(p.locator(".answer")).toContainText("Cognizable — Unknown");
   await expect(p.locator(".answer")).toContainText("No sources were returned");

@@ -6,7 +6,7 @@ import { useBlobUrl } from "./controls";
 import { Button } from "./ui/button";
 import { Status, useTask } from "./session";
 import { api, upload, ApiError } from "@/lib/api";
-const audio = ".m4a,.aac,.wav,.mp3,.ogg,.webm,.flac,.wma";
+export const audio = ".m4a,.aac,.wav,.mp3,.ogg,.webm,.flac,.wma";
 const photo = ".jpg,.jpeg,.png,.webp";
 const formats: Record<string, string> = {
   "audio/webm": "webm",
@@ -15,6 +15,138 @@ const formats: Record<string, string> = {
   "audio/wav": "wav",
   "audio/aac": "aac",
 };
+export function useRecorder(
+  onRecorded: (file: File, stoppedByUser: boolean) => void,
+  onError: (message: string) => void,
+) {
+  const session = useRef<MediaRecorder | null>(null);
+  const alive = useRef(false);
+  const stoppedByUser = useRef(false);
+  const [stream, setStream] = useState<MediaStream>();
+  const [pending, request] = useState(false);
+  const [time, tick] = useState(0);
+  useEffect(() => {
+    alive.current = true;
+    function cleanup() {
+      const r = session.current;
+      session.current = null;
+      if (!r) return;
+      r.onstop = null;
+      r.onerror = null;
+      if (r.state !== "inactive") r.stop();
+      r.stream.getTracks().forEach((t) => t.stop());
+    }
+    window.addEventListener("pagehide", cleanup);
+    return () => {
+      alive.current = false;
+      cleanup();
+      window.removeEventListener("pagehide", cleanup);
+    };
+  }, []);
+  useEffect(() => {
+    if (!stream) return;
+    const timer = setInterval(() => tick((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, [stream]);
+
+  async function start() {
+    if (session.current || pending) return;
+    if (
+      !window.isSecureContext ||
+      !window.MediaRecorder ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      onError(
+        "Microphone unavailable in this browser. Type or upload audio instead.",
+      );
+      return;
+    }
+    const mimeType = Object.keys(formats).find((t) =>
+      MediaRecorder.isTypeSupported?.(t),
+    );
+    if (!mimeType) {
+      onError("Recording isn't supported here. Type or upload audio instead.");
+      return;
+    }
+    request(true);
+    let media: MediaStream | undefined;
+    try {
+      media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!alive.current) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const recorder = new MediaRecorder(media, { mimeType });
+      session.current = recorder;
+      stoppedByUser.current = false;
+      const chunks: Blob[] = [];
+      let bytes = 0;
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+        bytes += e.data.size;
+        if (bytes > 24 * 1024 * 1024 && recorder.state === "recording")
+          recorder.stop();
+      };
+      recorder.onstop = () => {
+        recorder.stream.getTracks().forEach((t) => t.stop());
+        if (session.current !== recorder) return;
+        session.current = null;
+        setStream(undefined);
+        const type = (chunks[0]?.type || recorder.mimeType).split(";")[0];
+        if (!formats[type] || !bytes || bytes > 25 * 1024 * 1024) {
+          onError(
+            "Couldn’t use this recording. Try a shorter recording or upload audio.",
+          );
+          return;
+        }
+        onRecorded(
+          new File(chunks, "recording." + formats[type], { type }),
+          stoppedByUser.current,
+        );
+      };
+      recorder.onerror = () => {
+        if (session.current !== recorder) return;
+        stop(true);
+        onError("Recording interrupted. Try again or type instead.");
+      };
+      recorder.start(1000);
+      tick(0);
+      setStream(media);
+      return true;
+    } catch (error) {
+      media?.getTracks().forEach((t) => t.stop());
+      session.current = null;
+      onError(
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Microphone access denied. Allow access in your browser or type instead."
+          : "Microphone unavailable. Check your device or type instead.",
+      );
+    } finally {
+      request(false);
+    }
+  }
+
+  function stop(discard = false) {
+    const r = session.current;
+    if (!r) return;
+    stoppedByUser.current = !discard;
+    if (discard) {
+      session.current = null;
+      setStream(undefined);
+    }
+    if (r.state !== "inactive") r.stop();
+    r.stream.getTracks().forEach((t) => t.stop());
+  }
+  return { stream, pending, time, start, stop };
+}
+
+export async function transcribeAudio(file: File, signal: AbortSignal) {
+  const result = await api("audio/transcribe", upload(file), signal);
+  if (!result.text.trim())
+    throw new ApiError("No speech detected. Please try a clearer recording.");
+  return result;
+}
+
 type Props = {
   file?: File;
   setFile: (file?: File) => void;
@@ -35,38 +167,17 @@ export function Attachment({
     file &&
     audio.split(",").includes("." + file.name.split(".").pop()?.toLowerCase());
   const input = useRef<HTMLInputElement>(null);
-  const session = useRef<MediaRecorder | null>(null);
-  const alive = useRef(false);
-  const [recording, record] = useState(false);
-  const [pending, request] = useState(false);
-  const [time, tick] = useState(0);
   const [info, report] = useState("");
   const task = useTask();
   const url = useBlobUrl(file);
+  const {
+    stream: recording,
+    pending,
+    time,
+    start: startRecording,
+    stop,
+  } = useRecorder(choose, report);
   const busy = !!task.busy || disabled || pending;
-  useEffect(() => {
-    alive.current = true;
-    function cleanup() {
-      const r = session.current;
-      if (r) {
-        r.onstop = null;
-        if (r.state !== "inactive") r.stop();
-        r.stream.getTracks().forEach((t) => t.stop());
-      }
-      session.current = null;
-    }
-    window.addEventListener("pagehide", cleanup);
-    return () => {
-      alive.current = false;
-      cleanup();
-      window.removeEventListener("pagehide", cleanup);
-    };
-  }, []);
-  useEffect(() => {
-    if (!recording) return;
-    const timer = setInterval(() => tick((t) => t + 1), 1000);
-    return () => clearInterval(timer);
-  }, [recording]);
   function choose(f?: File) {
     report("");
     task.setError(undefined);
@@ -84,88 +195,16 @@ export function Attachment({
     setFile(f);
   }
   async function start() {
-    request(true);
     report("");
     task.setError(undefined);
-    let stream: MediaStream | undefined;
-    try {
-      if (
-        !window.isSecureContext ||
-        !window.MediaRecorder ||
-        !navigator.mediaDevices
-      )
-        throw Error();
-      const mimeType = Object.keys(formats).find((t) =>
-        MediaRecorder.isTypeSupported(t),
-      );
-      if (!mimeType) throw Error();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!alive.current) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      const recorder = new MediaRecorder(stream, { mimeType });
-      session.current = recorder;
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size) chunks.push(e.data);
-      };
-      recorder.onstop = () => {
-        recorder.stream.getTracks().forEach((t) => t.stop());
-        record(false);
-        if (session.current !== recorder) return;
-        session.current = null;
-        const type = (chunks[0]?.type || recorder.mimeType).split(";")[0];
-        if (formats[type])
-          choose(new File(chunks, "recording." + formats[type], { type }));
-        else
-          task.setError(
-            new ApiError(
-              "Unsupported recording. Upload an audio file instead.",
-            ),
-          );
-      };
-      recorder.onerror = () => {
-        stop(true);
-        report("Recording interrupted. Upload a file or type your answer.");
-      };
-      let bytes = 0;
-      recorder.addEventListener("dataavailable", (e) => {
-        bytes += e.data.size;
-        if (bytes > 24 * 1024 * 1024 && recorder.state === "recording")
-          recorder.stop();
-      });
-      recorder.start(1000);
-      setFile(undefined);
-      tick(0);
-      record(true);
-    } catch {
-      stream?.getTracks().forEach((t) => t.stop());
-      report(
-        "Microphone unavailable. Allow access on HTTPS or localhost, upload a file, or type instead.",
-      );
-    } finally {
-      request(false);
-    }
-  }
-  function stop(discard = false) {
-    const r = session.current;
-    if (!r) return;
-    if (discard) session.current = null;
-    if (r.state !== "inactive") r.stop();
-    r.stream.getTracks().forEach((t) => t.stop());
-    record(false);
+    if (await startRecording()) setFile(undefined);
   }
   function transcribe() {
     if (file)
       task.run(
         "Transcribing",
-        (s) => api("audio/transcribe", upload(file), s),
+        (s) => transcribeAudio(file, s),
         (r) => {
-          if (!r.text.trim())
-            throw new ApiError(
-              "No speech detected. Please try a clearer recording.",
-            );
           onText?.(r.text);
           report(
             "Detected language — " +

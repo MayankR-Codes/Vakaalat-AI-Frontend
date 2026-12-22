@@ -1,7 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowUpRight,
@@ -9,6 +15,10 @@ import {
   ClipboardCheck,
   History,
   LayoutGrid,
+  Info,
+  CircleUserRound,
+  PanelLeftClose,
+  PanelLeftOpen,
   Menu,
   MessagesSquare,
   NotebookPen,
@@ -22,38 +32,43 @@ import { useSession } from "./session";
 export const tools = [
   {
     title: "Offense Identifier",
+    summary: "Find relevant laws",
     href: "/app/offense",
     icon: MessagesSquare,
     desc: "Describe an incident and find the laws that may apply.",
   },
   {
     title: "Law Tutor",
+    summary: "Ask about an Act",
     href: "/app/tutor",
     icon: BookOpen,
     desc: "Ask a question and study the supporting Act excerpts.",
   },
   {
     title: "Law Mapper",
+    summary: "Compare sections",
     href: "/app/law-map",
     icon: ArrowRightLeft,
     desc: "Compare old and new section numbers side by side.",
   },
   {
     title: "Quiz Studio",
+    summary: "Practise for exams",
     href: "/app/quiz",
     icon: ClipboardCheck,
     desc: "Test your knowledge with five exam-style questions.",
   },
   {
     title: "IRAC Coach",
+    summary: "Get answer feedback",
     href: "/app/irac",
     icon: NotebookPen,
     desc: "Get feedback on the structure of your legal answers.",
   },
 ];
-export function Brand() {
+export function Brand({ label = "Vakalat AI home" }: { label?: string }) {
   return (
-    <Link className="brand" href="/" aria-label="Vakalat AI home">
+    <Link className="brand" href="/" aria-label={label}>
       <svg
         viewBox="0 0 44 44"
         width="42"
@@ -118,38 +133,107 @@ function Drawer({ children }: { children: ReactNode }) {
     </Dialog.Root>
   );
 }
-export function PublicHeader() {
-  const path = usePathname();
-  const { profile } = useSession();
+function HeaderMenu({
+  account = false,
+  children,
+}: {
+  account?: boolean;
+  children: ReactNode;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const nav = (
-    <nav className="sitenav" aria-label="Site">
-      <div
-        className="tools-menu"
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            setExpanded(false);
-            e.currentTarget.querySelector("button")?.focus();
-          }
-        }}
-      >
-        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    function dismiss(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setExpanded(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [expanded]);
+
+  const trigger = {
+    "aria-expanded": expanded,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      // Keep Escape and Tab working in browsers that don't focus clicked buttons.
+      event.currentTarget.focus({ preventScroll: true });
+      setExpanded(!expanded);
+    },
+  };
+  return (
+    <div
+      ref={root}
+      className={account ? "account-menu" : "tools-menu"}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false);
+      }}
+      onKeyDown={(e) => {
+        if (expanded && e.key === "Escape") {
+          e.stopPropagation();
+          setExpanded(false);
+          e.currentTarget.querySelector("button")?.focus();
+        }
+      }}
+    >
+      {account ? (
+        <Button size="icon" aria-label="Account menu" {...trigger}>
+          <UserRound />
+        </Button>
+      ) : (
+        <button {...trigger}>
           Tools <ChevronDown size={15} />
         </button>
-        {expanded && (
-          <div className="drop">
-            {tools.map(({ title, icon: Icon, href }) => (
-              <Link key={href} href={href}>
-                <Icon />
-                {title}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
+      {expanded && <div className="drop">{children}</div>}
+    </div>
+  );
+}
+
+export function PublicHeader() {
+  const path = usePathname();
+  const landing = path === "/";
+  const { profile } = useSession();
+  const [floating, setFloating] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const transferFocus = useRef(false);
+  useEffect(() => {
+    if (!landing) return;
+    let compact = false;
+    function onScroll() {
+      const next = window.scrollY >= 40;
+      if (next === compact) return;
+      compact = next;
+      transferFocus.current = !!document.activeElement?.closest(
+        next ? ".head-actions" : ".account-slot",
+      );
+      setFloating(next);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [landing]);
+
+  // Wait for React to enable the replacement controls before moving focus.
+  useEffect(() => {
+    if (!transferFocus.current || !row.current) return;
+    transferFocus.current = false;
+    const candidates = row.current.querySelectorAll<HTMLElement>(
+      floating ? ".account-menu button" : ".head-actions a, .mobile-menu",
+    );
+    Array.from(candidates)
+      .find((el) => el.offsetWidth)
+      ?.focus({ preventScroll: true });
+  }, [floating]);
+
+  const nav = (
+    <nav className="sitenav" aria-label="Site">
+      <HeaderMenu>
+        {tools.map(({ title, icon: Icon, href }) => (
+          <Link key={href} href={href}>
+            <Icon />
+            {title}
+          </Link>
+        ))}
+      </HeaderMenu>
       <Link href="/#sources">How it works</Link>
       <Link aria-current={path === "/about" ? "page" : undefined} href="/about">
         About
@@ -164,26 +248,32 @@ export function PublicHeader() {
       Sign in
     </Link>
   );
+  const workspace = <Link href="/app">Open workspace</Link>;
   return (
-    <header className="site-header">
-      <div className="wrap head-row">
-        <Brand />
+    <header
+      className={landing ? "site-header landing-header" : "site-header"}
+      data-floating={landing && floating}
+    >
+      <div className="wrap head-row" ref={row}>
+        <Brand label={landing ? "Vakalat AI" : undefined} />
         {nav}
-        <div className="head-actions">
+        <div className="head-actions" inert={floating}>
           {account}
-          <Button asChild>
-            <Link href="/app">
-              Open workspace <ArrowUpRight />
-            </Link>
-          </Button>
+          <Button asChild>{workspace}</Button>
         </div>
         <Drawer>
           {nav}
           {account}
-          <Link href="/app">
-            Open workspace <ArrowUpRight />
-          </Link>
+          {workspace}
         </Drawer>
+        {landing && (
+          <div className="account-slot" inert={!floating}>
+            <HeaderMenu account key={String(floating)}>
+              {account}
+              {workspace}
+            </HeaderMenu>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -200,30 +290,122 @@ export function Footer() {
     </footer>
   );
 }
-export function Workspace({ children }: { children: ReactNode }) {
+function SidebarInfo() {
+  const [open, setOpen] = useState(false);
+  const info = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: PointerEvent) {
+      if (!info.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  return (
+    <div
+      ref={info}
+      className="rail-info"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setOpen(false);
+          info.current?.querySelector("button")?.focus();
+        }
+      }}
+    >
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label="About and privacy"
+        aria-expanded={open}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(!open);
+        }}
+      >
+        <Info />
+      </Button>
+      {open && (
+        <div className="drop">
+          <Link href="/about">About</Link>
+          <Link href="/privacy">Privacy</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Workspace({
+  children,
+  initialCollapsed,
+}: {
+  children: ReactNode;
+  initialCollapsed: boolean;
+}) {
   const path = usePathname();
   const { profile } = useSession();
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [tip, setTip] = useState<{ label: string; top: number }>();
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    panel.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [path]);
+  function showTip(target: EventTarget) {
+    const item = (target as Element).closest("a, button");
+    const label = item?.getAttribute("aria-label");
+    if (
+      !item ||
+      !label ||
+      (!collapsed && !item.matches(".rail-toggle")) ||
+      item.matches('.rail-info [aria-expanded="true"]')
+    ) {
+      setTip(undefined);
+      return;
+    }
+    const { top, height } = item.getBoundingClientRect();
+    setTip({
+      label,
+      top: Math.max(20, Math.min(window.innerHeight - 20, top + height / 2)),
+    });
+  }
+  function toggleSidebar() {
+    setTip(undefined);
+    document.cookie =
+      "vakalat-sidebar=" +
+      (collapsed ? "expanded" : "collapsed") +
+      "; Path=/app; Max-Age=31536000; SameSite=Lax";
+    setCollapsed(!collapsed);
+  }
   const nav = (
     <nav aria-label="Workspace" className="sidenav">
       {[
         { title: "Workspace", href: "/app", icon: LayoutGrid },
         ...tools,
         { title: "Quiz history", href: "/app/quiz/history", icon: History },
-        { title: "Account", href: "/app/account", icon: UserRound },
+        ...(profile?.user
+          ? [{ title: "Account", href: "/app/account", icon: UserRound }]
+          : []),
       ].map(({ title, href, icon: Icon }) => (
         <Link
           key={href}
           href={href}
+          className={href === "/app/account" ? "side-account" : undefined}
+          aria-label={title}
           aria-current={href === path ? "page" : undefined}
         >
           <Icon />
-          {title}
+          <span>{title}</span>
         </Link>
       ))}
       <div className="side-foot">
-        {!profile?.user && (
+        {profile && !profile.user && (
           <Button asChild>
-            <Link href={"/login?next=" + path}>Sign in</Link>
+            <Link href={"/login?next=" + path} aria-label="Sign in">
+              <CircleUserRound className="rail-login-icon" />
+              <span>Sign in</span>
+            </Link>
           </Button>
         )}
         <div className="row">
@@ -231,24 +413,60 @@ export function Workspace({ children }: { children: ReactNode }) {
           <Link href="/privacy">Privacy</Link>
         </div>
         <small>For legal information and study</small>
+        {collapsed && <SidebarInfo />}
       </div>
     </nav>
   );
   return (
-    <div className="workspace">
-      <aside className="rail">
-        <Brand />
+    <div className="workspace" data-collapsed={collapsed}>
+      <aside
+        className="rail"
+        onMouseOver={(e) => showTip(e.target)}
+        onMouseLeave={() => setTip(undefined)}
+        onFocus={(e) => showTip(e.target)}
+        onBlur={() => setTip(undefined)}
+        onClick={() => setTip(undefined)}
+        onScroll={() => setTip(undefined)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setTip(undefined);
+        }}
+      >
+        <div className="rail-head">
+          <Brand />
+          <Button
+            className="rail-toggle"
+            size="icon"
+            variant="ghost"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={toggleSidebar}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </Button>
+        </div>
         {nav}
+        {tip && (
+          <span className="rail-tip" role="tooltip" style={{ top: tip.top }}>
+            {tip.label}
+          </span>
+        )}
       </aside>
       <header className="mobile-bar">
         <Drawer>{nav}</Drawer>
         <Brand />
-        <Link href="/app/account" aria-label="Account">
-          <UserRound />
-        </Link>
+        {profile ? (
+          <Link
+            href={profile.user ? "/app/account" : "/login?next=" + path}
+            aria-label={profile.user ? "Account" : "Sign in"}
+          >
+            {profile.user ? <UserRound /> : <CircleUserRound />}
+          </Link>
+        ) : (
+          <span aria-hidden style={{ width: 24 }} />
+        )}
       </header>
-      <main id="main" className="work-main">
-        {children}
+      <main ref={panel} id="main" className="work-panel" tabIndex={0}>
+        <div className="work-main">{children}</div>
       </main>
     </div>
   );
@@ -256,14 +474,14 @@ export function Workspace({ children }: { children: ReactNode }) {
 export function ToolList() {
   return (
     <div className="tools-list">
-      {tools.map(({ title, href, desc, icon: Icon }) => (
+      {tools.map(({ title, href, icon: Icon, summary }) => (
         <Link href={href} key={href}>
           <span className="between">
             <Icon className="feature-symbol" />
             <ArrowUpRight className="jump" />
           </span>
           <h3>{title}</h3>
-          <p>{desc}</p>
+          <p>{summary}</p>
         </Link>
       ))}
     </div>

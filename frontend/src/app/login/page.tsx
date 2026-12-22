@@ -1,5 +1,4 @@
 import { Auth } from "@/components/auth";
-import { PublicHeader } from "@/components/navigation";
 import { safeDestination } from "@/lib/utils";
 export const metadata = {
   title: "Sign in",
@@ -12,12 +11,9 @@ export default async function Page({
 }) {
   const { next } = await searchParams;
   return (
-    <>
-      <PublicHeader />
-      <Auth
-        register={false}
-        next={safeDestination(typeof next === "string" ? next : null)}
-      />
-    </>
+    <Auth
+      register={false}
+      next={safeDestination(typeof next === "string" ? next : null)}
+    />
   );
 }

@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Attachment } from "@/components/attachment";
 import { Feedback } from "@/components/feedback";
 
+function scrollToQuizTop() {
+  document.getElementById("main")?.scrollTo({ top: 0 });
+  window.scrollTo({ top: 0 });
+}
+
 function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
   const [index, go] = useState(0),
     [answers, set] = useState<Record<number, string>>({});
@@ -34,7 +39,7 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
   function jump(i: number) {
     go(i);
     task.setError(undefined);
-    window.scrollTo({ top: 0 });
+    scrollToQuizTop();
   }
   function submit() {
     if (results || !batch.length || (partial && !confirm) || invalid) return;
@@ -54,7 +59,7 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
         ),
       (r) => {
         finish(r);
-        window.scrollTo({ top: 0 });
+        scrollToQuizTop();
       },
     );
   }
@@ -296,7 +301,7 @@ function Studio() {
         quiz={quiz}
         restart={() => {
           show(undefined);
-          window.scrollTo({ top: 0 });
+          scrollToQuizTop();
         }}
       />
     );

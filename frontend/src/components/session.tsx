@@ -11,7 +11,6 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { MotionConfig } from "framer-motion";
 import { api, ApiError } from "@/lib/api";
 import type { Profile } from "@/lib/types";
 import { Button } from "./ui/button";
@@ -74,11 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }),
     [profile, refresh, error, drafts],
   );
-  return (
-    <MotionConfig reducedMotion="user">
-      <State.Provider value={value}>{children}</State.Provider>
-    </MotionConfig>
-  );
+  return <State.Provider value={value}>{children}</State.Provider>;
 }
 export function Skeleton() {
   return (

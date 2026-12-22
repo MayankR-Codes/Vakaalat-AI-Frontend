@@ -66,6 +66,8 @@
   outline-offset: -3px;
 }
 .incident-scroll {
+  /* Keep the visually hidden status at the end of a long answer inside this scroller. */
+  position: relative;
   grid-area: 1 / 1;
   scroll-padding-block: 80px var(--answer-bottom);
   mask-image: linear-gradient(

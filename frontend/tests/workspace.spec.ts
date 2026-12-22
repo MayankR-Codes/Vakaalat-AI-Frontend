@@ -206,6 +206,13 @@ test("incident retry, source navigation and independent submissions", async ({
   await expect(panel.locator("details[open] summary")).toContainText(
     "Second passage",
   );
+  await page.getByRole("button", { name: "Expand sources" }).click();
+  await expect(panel).toHaveAttribute("data-expanded", "true");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - innerHeight,
+    ),
+  ).toBe(0);
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   const area = page.locator(".incident-scroll");

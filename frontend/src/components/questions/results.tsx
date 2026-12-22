@@ -1,8 +1,10 @@
 import {
+  memo,
   type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -71,7 +73,7 @@ function reflowPassage(text = "") {
     );
 }
 
-function SourcePanel({
+const SourcePanel = memo(function SourcePanel({
   items,
   selection,
   close,
@@ -185,10 +187,10 @@ function SourcePanel({
       {content}
     </aside>
   );
-}
+});
 
 type ResultProps<T extends Evidence> = {
-  turns: Turn<T>[];
+  turns: Turn<T> | Turn<T>[];
   title: string;
   newLabel: string;
   regionLabel: string;
@@ -214,9 +216,8 @@ export function Results<T extends Evidence>({
 }: ResultProps<T>) {
   const [selection, select] = useState<Selection | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
-  const current = turns[turns.length - 1];
+  const current = Array.isArray(turns) ? turns[turns.length - 1] : turns;
   const panel = selection?.turn === current ? selection : null;
-  const items = current.data ? sources(current.data) : [];
   useLayoutEffect(() => {
     const region = scroll.current;
     const target = region?.lastElementChild;
@@ -226,18 +227,34 @@ export function Results<T extends Evidence>({
     if (task.busy) region.focus({ preventScroll: true });
   }, [current, task.busy]);
 
-  function open(items: Source[], index: number) {
-    select({
-      items,
-      index,
-      turn: current,
-      origin: document.activeElement as HTMLElement,
-    });
-  }
-  function close() {
+  const open = useCallback(
+    (items: Source[], index: number) => {
+      select({
+        items,
+        index,
+        turn: current,
+        origin: document.activeElement as HTMLElement,
+      });
+    },
+    [current],
+  );
+  const close = useCallback(() => {
     select(null);
     requestAnimationFrame(() => panel?.origin.focus({ preventScroll: true }));
-  }
+  }, [panel]);
+
+  // Keep citations stable while the user types or records the next question.
+  const results = useMemo(() => {
+    const list = Array.isArray(turns) ? turns : [turns];
+    return list.map((submission) => {
+      const passages = submission.data ? sources(submission.data) : [];
+      const cited = citationRenderer(passages, (index) =>
+        open(passages, index),
+      );
+      return { submission, passages, cited };
+    });
+  }, [turns, open]);
+  const items = results[results.length - 1].passages;
 
   return (
     <>
@@ -272,13 +289,9 @@ export function Results<T extends Evidence>({
           aria-label={regionLabel}
           ref={scroll}
         >
-          {turns.map((submission, i) => {
-            const last = i === turns.length - 1;
+          {results.map(({ submission, passages, cited }, i) => {
+            const last = i === results.length - 1;
             const { data } = submission;
-            const passages = data ? sources(data) : [];
-            const cited = citationRenderer(passages, (index) =>
-              open(passages, index),
-            );
             return (
               <div className="incident-result" key={i}>
                 <div className="incident-query" dir="auto">

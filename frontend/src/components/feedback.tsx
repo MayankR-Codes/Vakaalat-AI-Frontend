@@ -1,9 +1,10 @@
+import { memo } from "react";
 import type { Cite } from "./questions/results";
 import type { Grade } from "@/lib/types";
 import { CopyButton } from "./controls";
 import { SourceDialog } from "./evidence";
 import { BookOpen, ChevronDown } from "lucide-react";
-export function Feedback({
+export const Feedback = memo(function Feedback({
   grade: g,
   title,
   cited,
@@ -95,4 +96,4 @@ export function Feedback({
       </div>
     </article>
   );
-}
+});

@@ -84,7 +84,7 @@ export default function Offense() {
           title="Offense Identifier"
           newLabel="New analysis"
           regionLabel="Incident analysis"
-          turns={[submission]}
+          turns={submission}
           task={analysis}
           recording={recording}
           onRetry={() => analyse(submission)}

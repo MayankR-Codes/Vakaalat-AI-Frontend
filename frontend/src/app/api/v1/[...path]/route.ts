@@ -160,16 +160,25 @@ async function proxy(
       return fail("File too large. Choose a file under 25 MB.", 413);
     outgoing.set("content-type", type);
   }
+  const accessController = session ? new AbortController() : undefined;
   try {
     if (login) secret();
-    const init: RequestInit = {
+    const init = {
       headers: outgoing,
       method: req.method,
       redirect: "error",
       cache: "no-store",
       body: post ? await req.arrayBuffer() : undefined,
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(240000)]),
-    };
+    } satisfies RequestInit;
+    // Both checks use the same token. Preserve profile error handling even
+    // if the access check fails first or the session has expired.
+    const accessRequest = accessController
+      ? fetch(base + "auth/tutor-access-check", {
+          ...init,
+          signal: AbortSignal.any([init.signal, accessController.signal]),
+        }).catch(() => null)
+      : undefined;
     const res = await fetch(
       base + (session ? "auth/me" : route + suffix),
       init,
@@ -216,7 +225,9 @@ async function proxy(
       return reply;
     }
     if (session) {
-      const access = await fetch(base + "auth/tutor-access-check", init);
+      const access = await accessRequest;
+      if (!access)
+        return fail("Unable to check study access. Please retry.", 503);
       if (access.status === 401)
         return clear(
           json({
@@ -243,6 +254,9 @@ async function proxy(
       "Can't reach Vakalat right now. Check your connection and try again.",
       503,
     );
+  } finally {
+    // Stop the parallel check if the profile request returned early.
+    accessController?.abort();
   }
 }
 export { proxy as GET, proxy as POST };

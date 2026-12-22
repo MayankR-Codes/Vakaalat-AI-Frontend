@@ -120,7 +120,7 @@ function Coach() {
           title="IRAC Answer Coach"
           regionLabel="IRAC feedback"
           newLabel="New question"
-          turns={[submission]}
+          turns={submission}
           task={task}
           recording={false}
           onNew={() => reset("new")}

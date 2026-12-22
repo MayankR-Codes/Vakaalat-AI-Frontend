@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { ShieldAlert } from "lucide-react";
 import { OutputActions } from "@/components/controls";
 import type { Cite } from "@/components/questions/results";
@@ -31,7 +32,7 @@ function needsReportingHelp(data: Incident) {
 const yes = (value: boolean | null) =>
   value == null ? "Unknown" : value ? "Yes" : "No";
 
-export function Analysis({
+export const Analysis = memo(function Analysis({
   data,
   lang,
   cited,
@@ -123,4 +124,4 @@ export function Analysis({
       )}
     </article>
   );
-}
+});

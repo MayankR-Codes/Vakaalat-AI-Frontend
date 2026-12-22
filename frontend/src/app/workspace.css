@@ -59,9 +59,6 @@ small,
     background: transparent;
     box-shadow: none;
   }
-  .work-panel .source-panel {
-    max-height: calc(100dvh - 70px);
-  }
 }
 .rail {
   position: relative;
@@ -285,9 +282,6 @@ small,
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.work-main:has(.with-source) {
-  width: min(92%, 1280px);
-}
 .work-heading {
   display: flex;
   align-items: center;
@@ -303,8 +297,7 @@ small,
   margin-top: 12px;
   font-size: 1rem;
 }
-.work-main h2,
-.source-panel h2 {
+.work-main h2 {
   font-size: clamp(2rem, 2.6vw, 2.5rem);
 }
 .work-main h3 {
@@ -591,10 +584,7 @@ small,
   .work-main .work-heading p {
     margin-top: 8px;
   }
-  .work-main .suggestions {
-    padding-block: 8px 14px;
-  }
-  .workspace[data-collapsed="true"] .work-main:not(:has(.with-source)) {
+  .workspace[data-collapsed="true"] .work-main {
     width: min(88%, 1050px);
   }
   .work-main:has(> .home-list, > .incident-form) {
@@ -866,9 +856,6 @@ small,
 @media (min-width: 961px) and (max-height: 720px) {
   .work-main .recent {
     margin-top: 22px;
-  }
-  .work-main:has(> .chat) {
-    padding-bottom: 24px;
   }
 }
 .result:focus {
@@ -1237,43 +1224,8 @@ audio {
     opacity: 0.52;
   }
 }
-.reading.with-source {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(290px, 34%);
-  gap: 24px;
-  align-items: start;
-}
-.source-panel {
-  position: sticky;
-  top: 22px;
-  max-height: calc(100dvh - 44px);
-  overflow: auto;
-  padding: 20px !important;
-}
-.source-panel select {
-  width: 100% !important;
-}
-.source-panel .excerpt blockquote {
-  font-size: 1rem;
-  line-height: 1.7;
-  padding: 14px;
-}
 .excerpt small {
   display: block;
-}
-.source-links {
-  margin-top: 16px;
-}
-.source-links > .compact {
-  padding-left: 0;
-}
-.desktop-links .compact,
-.reading .answer .source-links .row {
-  display: none;
-}
-.source-links .chip {
-  white-space: normal;
-  text-align: left;
 }
 .answer p,
 .answer li,
@@ -1306,68 +1258,15 @@ audio {
 .answer strong {
   display: block;
 }
-.suggestions {
-  padding: 46px 0 40px;
-}
-.suggestions .row {
-  gap: 8px;
-}
-.chat > .composer {
-  margin-top: 18px;
-  padding: 20px;
-  position: sticky;
-  bottom: 12px;
-  z-index: 1;
-  box-shadow: 0 7px 28px #1324360b;
-}
-.composer textarea#question {
-  border: 0;
-  background: transparent;
-  padding: 8px;
-  min-height: 70px;
-}
-.composer .mode-list {
-  gap: 6px;
-}
-.mode-list .chip {
-  padding: 6px 10px;
-  min-height: 32px;
-  font-size: 0.8rem;
-}
 .work-main .chip[aria-pressed="true"],
 .steps button[aria-current] {
   color: white;
   background: var(--teal);
   border-color: var(--teal);
 }
-@media (min-width: 1051px) {
-  .chat:has(.with-source) .composer {
-    width: calc(66% - 24px);
-  }
-  .chat:has(.with-source) .turn {
-    max-width: 100%;
-  }
-  .chat .source-panel {
-    max-height: calc(100dvh - 70px);
-  }
-}
-.chat > .composer:has(.attachment) {
-  position: relative;
-  bottom: auto;
-}
 .turn {
   margin-bottom: 22px;
   padding-top: 18px;
-}
-.bubble {
-  background: #e0ede6;
-  max-width: 85%;
-  width: fit-content;
-  padding: 15px 20px;
-  border-radius: 16px 16px 2px 16px;
-  margin-left: auto;
-  white-space: pre-wrap;
-  color: #164d46;
 }
 .turn .answer {
   padding: 14px 4px 12px;
@@ -1437,18 +1336,6 @@ progress::-webkit-progress-bar {
     width: 91%;
   }
 }
-@media (max-width: 1050px) {
-  .reading.with-source {
-    display: block;
-  }
-  .source-panel,
-  .desktop-links {
-    display: none;
-  }
-  .reading .answer .source-links .row {
-    display: flex;
-  }
-}
 @media (max-width: 960px) {
   .workspace {
     display: block;
@@ -1464,8 +1351,7 @@ progress::-webkit-progress-bar {
   .rail {
     display: none;
   }
-  .work-main,
-  .work-main:has(.with-source) {
+  .work-main {
     width: min(90%, 740px);
     padding-top: 38px;
   }
@@ -1479,14 +1365,8 @@ progress::-webkit-progress-bar {
     margin-bottom: 24px;
   }
 }
-@media (max-width: 680px), (max-height: 760px) {
-  .chat > .composer {
-    position: static;
-  }
-}
 @media (max-width: 640px) {
-  .work-main,
-  .work-main:has(.with-source) {
+  .work-main {
     width: 91%;
     padding: 28px 0 62px;
   }
@@ -1507,8 +1387,7 @@ progress::-webkit-progress-bar {
   .home-list p {
     font-size: 0.86rem;
   }
-  .paper,
-  .chat > .composer {
+  .paper {
     padding: 18px 15px;
     border-radius: 12px;
   }
@@ -1520,13 +1399,6 @@ progress::-webkit-progress-bar {
   }
   .work-main .btn {
     flex-shrink: 1;
-  }
-  .suggestions {
-    padding: 10px 0;
-  }
-  .mode-list .chip {
-    font-size: 0.75rem;
-    padding: 6px 8px;
   }
   .columns {
     grid-template-columns: 1fr;

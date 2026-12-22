@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, GraduationCap } from "lucide-react";
 import { api } from "@/lib/api";
@@ -30,19 +30,16 @@ function parse(text: string, mode: Mode) {
   return { question, mode, query: question + " \\" + mode };
 }
 
-function Message({
-  turn,
+// Reuse the explanation while the study controls react to composer changes.
+const ExplanationBody = memo(function ExplanationBody({
+  data: a,
+  lang,
   cited,
-  change,
-  disabled,
 }: {
-  turn: Turn<Explanation> & { data: Explanation };
+  data: Explanation;
+  lang: Turn<Explanation>["language"];
   cited: Cite;
-  change: (m: Mode) => void;
-  disabled: boolean;
 }) {
-  const { prefill } = useSession();
-  const { query: question, language: lang, data: a } = turn;
   const out = a.mode === "out_of_scope";
   const text = [
     a.topic,
@@ -60,80 +57,99 @@ function Message({
     .filter(Boolean)
     .join("\n");
   return (
-    <div className="turn">
-      <article className="flow answer" lang={lang === "hi" ? "hi" : "en"}>
-        <span className="row teal">
-          <BookOpen />
-          Law Tutor ·{" "}
-          {a.mode === "out_of_scope" ? "Outside scope" : modes[a.mode]}
-        </span>
-        <h2>{cited(a.topic)}</h2>
-        {!out && (
-          <p className="muted">
-            {[a.act_name, a.new_law_section, a.old_law_equivalent]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        )}
-        {a.full_explanation && <p>{cited(a.full_explanation)}</p>}
-        {a.summary && <p>{cited(a.summary)}</p>}
-        {!!a.points?.length && (
+    <>
+      <span className="row teal">
+        <BookOpen />
+        Law Tutor ·{" "}
+        {a.mode === "out_of_scope" ? "Outside scope" : modes[a.mode]}
+      </span>
+      <h2>{cited(a.topic)}</h2>
+      {!out && (
+        <p className="muted">
+          {[a.act_name, a.new_law_section, a.old_law_equivalent]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      {a.full_explanation && <p>{cited(a.full_explanation)}</p>}
+      {a.summary && <p>{cited(a.summary)}</p>}
+      {!!a.points?.length && (
+        <ul>
+          {a.points.map((p, i) => (
+            <li key={i}>{cited(p)}</li>
+          ))}
+        </ul>
+      )}
+      {!!a.keywords?.length && (
+        <section>
+          <h3>Keywords</h3>
           <ul>
-            {a.points.map((p, i) => (
+            {a.keywords.map((p, i) => (
               <li key={i}>{cited(p)}</li>
             ))}
           </ul>
+        </section>
+      )}
+      {!!a.official_quotes?.length && (
+        <section>
+          <h3>Act quotes</h3>
+          {a.official_quotes.map((q, i) => (
+            <blockquote key={i}>{cited(q)}</blockquote>
+          ))}
+        </section>
+      )}
+      {a.punishment_and_bail && (
+        <section>
+          <h3>Punishment and bail</h3>
+          <p>{cited(a.punishment_and_bail)}</p>
+        </section>
+      )}
+      {a.real_world_example && (
+        <section>
+          <h3>Example</h3>
+          <p>{cited(a.real_world_example)}</p>
+        </section>
+      )}
+      {!a.summary &&
+        !a.full_explanation &&
+        !a.points?.length &&
+        !a.official_quotes?.length &&
+        !a.punishment_and_bail &&
+        !a.real_world_example && (
+          <p>No explanation was returned in this mode. Try a different mode.</p>
         )}
-        {!!a.keywords?.length && (
-          <section>
-            <h3>Keywords</h3>
-            <ul>
-              {a.keywords.map((p, i) => (
-                <li key={i}>{cited(p)}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {!!a.official_quotes?.length && (
-          <section>
-            <h3>Act quotes</h3>
-            {a.official_quotes.map((q, i) => (
-              <blockquote key={i}>{cited(q)}</blockquote>
-            ))}
-          </section>
-        )}
-        {a.punishment_and_bail && (
-          <section>
-            <h3>Punishment and bail</h3>
-            <p>{cited(a.punishment_and_bail)}</p>
-          </section>
-        )}
-        {a.real_world_example && (
-          <section>
-            <h3>Example</h3>
-            <p>{cited(a.real_world_example)}</p>
-          </section>
-        )}
-        {!a.summary &&
-          !a.full_explanation &&
-          !a.points?.length &&
-          !a.official_quotes?.length &&
-          !a.punishment_and_bail &&
-          !a.real_world_example && (
-            <p>
-              No explanation was returned in this mode. Try a different mode.
-            </p>
+      {!out && (
+        <>
+          <OutputActions text={text} lang={lang} audio={a.audio_url} />
+          {!a.source_citations?.length && !a.citation_details?.length && (
+            <small className="muted">
+              No sources were returned with this answer.
+            </small>
           )}
-        {!out && (
-          <>
-            <OutputActions text={text} lang={lang} audio={a.audio_url} />
-            {!a.source_citations?.length && !a.citation_details?.length && (
-              <small className="muted">
-                No sources were returned with this answer.
-              </small>
-            )}
-          </>
-        )}
+        </>
+      )}
+    </>
+  );
+});
+
+function Message({
+  turn,
+  cited,
+  change,
+  disabled,
+}: {
+  turn: Turn<Explanation> & { data: Explanation };
+  cited: Cite;
+  change: (m: Mode) => void;
+  disabled: boolean;
+}) {
+  const { prefill } = useSession();
+  const { query: question, language: lang, data: a } = turn;
+  const out = a.mode === "out_of_scope";
+  return (
+    <div className="turn">
+      <article className="flow answer" lang={lang === "hi" ? "hi" : "en"}>
+        <ExplanationBody data={a} lang={lang} cited={cited} />
         <div className="row">
           {out ? (
             <button
@@ -188,6 +204,10 @@ function Chat() {
   const [mode, select] = useState<Mode>("full");
   const [thread, setThread] = useState<Turn<Explanation>[]>([]);
   const [pending, setPending] = useState<Request>();
+  const turns = useMemo(
+    () => (pending ? [...thread, pending] : thread),
+    [thread, pending],
+  );
   const docked = !!pending || thread.length > 0;
   const {
     q,
@@ -256,7 +276,7 @@ function Chat() {
           title="Law Tutor"
           newLabel="New question"
           regionLabel="Law Tutor answers"
-          turns={pending ? [...thread, pending] : thread}
+          turns={turns}
           task={analysis}
           recording={recording}
           onNew={restart}

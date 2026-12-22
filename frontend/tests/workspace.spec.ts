@@ -169,3 +169,63 @@ test("incident entry respects composition, newlines, length and a pending reques
   await expect(page.locator("#request-error")).toHaveText("Please try again.");
   expect(queries).toEqual([hindi + "\nकल"]);
 });
+
+test("incident retry, source navigation and independent submissions", async ({
+  page,
+}) => {
+  const requests: unknown[] = [];
+  await page.route("**/api/v1/offense/identify", (route) => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1)
+      return route.fulfill({ status: 503, json: { detail: "Please retry." } });
+    return route.fulfill({
+      json: {
+        primary_offense: requests.length === 2 ? "Child abuse" : "Theft",
+        primary_act: "Illustrative Act",
+        sections: [],
+        plain_explanation: "Example [2]. " + "An explanation. ".repeat(300),
+        recommended_action: "Example next step",
+        source_citations: ["First passage", "Second passage"],
+      },
+    });
+  });
+  await page.goto("/app/offense");
+  const input = page.getByLabel("What happened?");
+  const draft = "An incident description";
+  await input.fill(draft);
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(input).toHaveValue(draft);
+  await page.getByRole("button", { name: "Retry" }).click();
+  const panel = page.locator(".incident-sources");
+  await expect(page.locator('a[href="tel:1098"]')).toBeVisible();
+  await expect(page.locator('a[href="tel:112"]')).toBeVisible();
+  expect(requests[1]).toEqual(requests[0]);
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: /Open citation 2/ }).click();
+  await expect(panel.locator("details[open] summary")).toContainText(
+    "Second passage",
+  );
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  const area = page.locator(".incident-scroll");
+  await area.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const box = page.locator(".incident-box");
+  const bottom = await box.boundingBox();
+  const answer = await page.locator(".answer").boundingBox();
+  expect(answer!.y + answer!.height).toBeLessThan(bottom!.y);
+  await page.getByRole("button", { name: /View sources/ }).click();
+  await input.fill("Another independent draft");
+  await input.press("Enter");
+  await expect(page.locator(".answer h2")).toHaveText("Theft");
+  expect(requests[2]).toEqual({
+    language: "en",
+    query: "Another independent draft",
+  });
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".incident-help")).toHaveCount(0);
+  await expect(area).toHaveJSProperty("scrollTop", 0);
+  await page.getByRole("button", { name: "New analysis" }).click();
+  await expect(page.getByText("Try an example")).toBeVisible();
+  await expect(input).toHaveValue("");
+});

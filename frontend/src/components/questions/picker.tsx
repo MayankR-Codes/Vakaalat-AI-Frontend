@@ -52,6 +52,7 @@ export function Picker<T extends string>({
     // Fixed positioning escapes the desktop panel's scroll boundary.
     function place() {
       const rect = button.getBoundingClientRect();
+      menu.style.setProperty("--picker-width", rect.width + "px");
       const top = viewport?.offsetTop ?? 0;
       const left = viewport?.offsetLeft ?? 0;
       const bottom = top + (viewport?.height ?? innerHeight);

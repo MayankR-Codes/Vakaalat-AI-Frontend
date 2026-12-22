@@ -1,0 +1,65 @@
+@media (min-width: 961px) and (max-height: 760px) {
+  .work-main:has(> .irac-form):not(:has(> .incident-thread)) {
+    padding-block: clamp(24px, 50vh - 275px, 90px) 24px;
+  }
+}
+.irac-form label {
+  color: var(--teal-dark);
+}
+.irac-form label > span:not(.sr-only),
+.irac-form .irac-question {
+  padding-inline: 5px;
+}
+.irac-form .irac-question {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+}
+.work-main .irac-form .irac-question textarea:not([hidden]) {
+  padding-inline: 0;
+  min-height: 2lh;
+  max-height: 24dvh;
+}
+@media (max-width: 460px) {
+  .irac-form .incident-options {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .irac-form .picker-button {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .irac-form .picker-button svg {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 389px) {
+  .irac-form .picker-button svg:first-child {
+    display: none;
+  }
+}
+.irac-review > details {
+  margin-bottom: 20px;
+}
+.irac-review > details p {
+  white-space: pre-wrap;
+}
+.irac-review .outline-btn,
+.irac-actions .btn {
+  border-radius: 99px;
+}
+.irac-review .outline-btn {
+  margin-top: 16px;
+}
+.irac-form:has(.irac-actions) {
+  max-width: fit-content;
+}
+.irac-form .incident-box:has(.irac-actions) {
+  padding: 0;
+  border-radius: 99px;
+  border: 0;
+}
+.irac-actions .btn {
+  width: 100%;
+  min-height: 44px;
+}

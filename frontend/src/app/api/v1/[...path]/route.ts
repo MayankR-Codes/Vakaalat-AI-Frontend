@@ -20,6 +20,8 @@ const getRoutes = new Set([
   "auth/tutor-access-check",
   "audio/voices",
   "offense/law-map",
+  "offense/history",
+  "tutor/history",
   "tutor/quiz/history",
 ]);
 const files = new Set([
@@ -116,12 +118,12 @@ async function proxy(
           }),
         )
       : json({ user: null, access: false });
-  if (
-    !token &&
+  const requiresSession =
     !login &&
-    (route.startsWith("tutor/") || route.startsWith("auth/"))
-  )
-    return fail("Sign in to continue.", 401);
+    (route.startsWith("tutor/") ||
+      route.startsWith("auth/") ||
+      route === "offense/history");
+  if (!token && requiresSession) return fail("Sign in to continue.", 401);
   let suffix = "";
   if (route === "offense/law-map") {
     const search = new URLSearchParams();
@@ -134,10 +136,13 @@ async function proxy(
     suffix = "?" + search;
   }
   const outgoing = new Headers();
+  // Incident analysis also works anonymously. Include the session when
+  // available so signed-in searches appear in the user's history.
   if (
     token &&
-    !login &&
-    (route.startsWith("tutor/") || route.startsWith("auth/"))
+    (requiresSession ||
+      route === "offense/identify" ||
+      route === "offense/identify-voice")
   )
     outgoing.set("authorization", "Bearer " + token);
   if (post) {

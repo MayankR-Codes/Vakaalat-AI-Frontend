@@ -65,22 +65,28 @@ test("register, access, activation, tutor, sources, modes, sign out and login", 
   await expect(q).toHaveValue("What replaced IPC Section 420?");
   await q.fill("What replaced IPC Section 420? /summary");
   await button(p, "Ask Tutor").click();
-  await expect(p.locator(".source-panel")).toBeVisible(slow);
+  await expect(p.getByRole("button", { name: /View sources/ })).toBeVisible(
+    slow,
+  );
   await expect(p.locator(".turn")).toContainText("318");
   await p.screenshot({ path: info.outputPath("tutor.png") });
   await p
     .getByText(/View sources/)
     .first()
     .click();
-  await expect(p.getByRole("dialog").locator("blockquote")).toBeVisible();
+  await expect(
+    p.locator(".incident-sources details[open] blockquote").first(),
+  ).toBeVisible();
   await p.keyboard.press("Escape");
   await button(p, "Show study points").click();
   await expect(p.locator(".turn").last().locator("li").first()).toBeVisible(
     slow,
   );
-  await p.getByLabel("Answer language").selectOption("hi");
+  await p.getByRole("button", { name: /Answer language/ }).click();
+  await p.getByRole("option", { name: "हिन्दी" }).click();
   await q.fill("What is snatching under BNS 304?");
-  await button(p, "Summary").click();
+  await p.getByRole("button", { name: /Study mode/ }).click();
+  await p.getByRole("option", { name: "Summary" }).click();
   await button(p, "Ask Tutor").click();
   await expect(p.locator(".turn").last()).toContainText(
     /[\u0900-\u097f]/,
@@ -106,7 +112,11 @@ test("incident, playback, microphone fallback and transcript review", async ({
   await p.screenshot({ path: info.outputPath("offense.png") });
   await button(p, "Bag theft").click();
   await button(p, "Analyse incident").click();
-  await expect(p.locator(".source-panel")).toBeVisible(slow);
+  const viewSources = p.getByRole("button", { name: /View sources/ });
+  await expect(viewSources).toBeVisible(slow);
+  await viewSources.click();
+  await expect(p.locator(".incident-sources")).toBeVisible();
+  await button(p, "Close source panel").click();
   await button(p, "Listen").click();
   await expect(p.locator(".answer audio")).toBeVisible(slow);
   await expect
@@ -140,7 +150,8 @@ test("incident, playback, microphone fallback and transcript review", async ({
   });
   await expect(p.getByLabel("What happened?")).toHaveValue(/bag/i, slow);
   await button(p, "Analyse incident").click();
-  await expect(p.locator(".source-panel")).toBeVisible(slow);
+  await expect(viewSources).toBeVisible(slow);
+  await expect(p.locator(".incident-sources")).toHaveCount(0);
 });
 test("single file, typed quiz, partial denominator and history", async ({
   page: p,
@@ -199,15 +210,16 @@ test("IRAC typed and image", async ({ page: p }, info) => {
     /(?:Sec(?:tion)?\.?\s+302|BNS 302)/i,
   );
   await expect(p.locator(".answer")).toContainText("304");
-  await p.getByText(/View grading sources/).click();
-  await expect(p.getByRole("dialog").locator("blockquote")).toContainText(
-    "304. (1) Theft is snatching",
-  );
+  await p.getByRole("button", { name: /View sources/ }).click();
+  await expect(
+    p.getByLabel("Source passages").locator("blockquote").first(),
+  ).toContainText("304. (1) Theft is snatching");
   await p.keyboard.press("Escape");
   await p.screenshot({ path: info.outputPath("irac.png") });
   await button(p, "Try the same question again").click();
   await expect(p.getByLabel("Legal question")).toHaveValue(question);
-  await button(p, "Handwritten image").click();
+  await p.getByRole("button", { name: /Answer format/ }).click();
+  await p.getByRole("option", { name: "Handwritten image" }).click();
   await uploadSample(p);
   await button(p, "Get feedback").click();
   await expect(p.getByText("Extracted text")).toBeVisible(slow);
@@ -220,7 +232,8 @@ test("complete 50 mark attempt, topic transfer and Hinglish", async ({
   test.setTimeout(300000);
   await account(p);
   await p.goto("/app/tutor");
-  await p.getByLabel("Answer language").selectOption("hinglish");
+  await p.getByRole("button", { name: /Answer language/ }).click();
+  await p.getByRole("option", { name: "Hinglish" }).click();
   await p.getByLabel("Ask Law Tutor").fill("Explain BNS Section 304 /summary");
   await button(p, "Ask Tutor").click();
   await expect(p.locator(".turn .answer p").last()).toContainText(
@@ -266,7 +279,8 @@ test("IRAC audio extraction", async ({ page: p }) => {
     .fill(
       "A suddenly grabs a purse from a passenger and runs away with it. What offence might this be?",
     );
-  await button(p, "Audio").click();
+  await p.getByRole("button", { name: /Answer format/ }).click();
+  await p.getByRole("option", { name: "Audio" }).click();
   await p.locator('input[type="file"]').setInputFiles({
     name: "answer.mp3",
     mimeType: "audio/mpeg",

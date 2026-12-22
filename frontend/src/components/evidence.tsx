@@ -21,7 +21,7 @@ export function sources(data: Evidence) {
     })),
   ];
 }
-function Excerpt({ item }: { item: Source }) {
+export function Excerpt({ item }: { item: Source }) {
   return (
     <div className="excerpt flow">
       <div>

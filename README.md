@@ -1,6 +1,6 @@
 # Vakalat AI frontend
 
-The Next.js application lives in `frontend/`. Start and configure the separate backend using the [Vakalat-AI repository](https://github.com/MayankR-Codes/Vakalat-AI).
+The Next.js application lives in `frontend/`. The example configuration connects to the [deployed Vakalat API](https://vakalat-backend.onrender.com). To run the [backend](https://github.com/MayankR-Codes/Vakalat-AI) locally, set `VAKALAT_API_BASE_URL=http://127.0.0.1:8000` in `frontend/.env.local`.
 
 ## Run locally
 

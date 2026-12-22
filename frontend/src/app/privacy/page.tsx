@@ -34,7 +34,10 @@ export default function Privacy() {
         <h2>What is kept</h2>
         <p>
           Account details and quiz history are retrieved from the connected
-          Vakalat API. Contact the service operator about retention and deletion.
+          Vakalat API. When you’re signed in, the API can also save your
+          Offense Identifier and Law Tutor searches and answers. You can
+          review recent searches in Account. Contact the service operator
+          about retention and deletion.
         </p>
         <p>
           Law Mapper terms are sent as URL parameters and can appear in

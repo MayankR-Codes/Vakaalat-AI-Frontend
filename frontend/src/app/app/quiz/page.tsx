@@ -1,15 +1,49 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, History } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  History,
+  Languages,
+  Paperclip,
+  Pencil,
+  RotateCcw,
+} from "lucide-react";
 import { api, upload } from "@/lib/api";
 import type { Grade, Language, Quiz, Results } from "@/lib/types";
 import { PageTitle } from "@/components/navigation";
 import { Gate, Status, useTask, useSession } from "@/components/session";
-import { LanguageSelect } from "@/components/controls";
+import { Picker } from "@/components/questions/picker";
+import "./quiz.css";
 import { Button } from "@/components/ui/button";
 import { Attachment } from "@/components/attachment";
 import { Feedback } from "@/components/feedback";
+
+function QuizHistoryLink() {
+  return (
+    <Button asChild variant="outline" size="sm" className="quiz-history">
+      <Link href="/app/quiz/history">
+        <History />
+        Quiz history
+      </Link>
+    </Button>
+  );
+}
+
+function StudioTitle() {
+  return (
+    <PageTitle
+      title="Quiz Studio"
+      desc="Practise five exam questions on an Act, topic or section."
+    >
+      <QuizHistoryLink />
+    </PageTitle>
+  );
+}
 
 function scrollToQuizTop() {
   document.getElementById("main")?.scrollTo({ top: 0 });
@@ -83,23 +117,37 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
   const busy = !!task.busy;
   if (results)
     return (
-      <div className="flow">
-        <div className="paper flow">
-          <small>
-            Attempt {results.attempt_id} · Session {session_id}
-          </small>
-          <h2>{quiz.topic}</h2>
-          <div className="score">
-            {results.total_score} / {results.max_score} · {results.percentage}%
+      <div className="quiz-results">
+        <div className="paper quiz-score">
+          <div
+            className="quiz-ring"
+            style={{
+              backgroundImage: `conic-gradient(var(--teal) ${results.percentage}%, var(--soft) 0)`,
+            }}
+          >
+            <strong>{results.percentage}%</strong>
           </div>
-          <p>
-            {results.results.length} answers graded together. Separate file
-            attempts are excluded.
-          </p>
-          <Button onClick={restart}>Start another quiz</Button>
+          <div>
+            <small>
+              Attempt {results.attempt_id} · Session {session_id}
+            </small>
+            <h2>{quiz.topic}</h2>
+            <span className="score">
+              {results.total_score} / {results.max_score}
+            </span>{" "}
+            marks
+          </div>
+          <Button onClick={restart}>
+            <RotateCcw /> Start another quiz
+          </Button>
         </div>
+        <p className="muted">
+          {results.results.length}{" "}
+          {results.results.length === 1 ? "typed answer" : "typed answers"}{" "}
+          graded. Separate file attempts are excluded.
+        </p>
         {results.results.map((g) => (
-          <section className="flow" key={g.question_number}>
+          <section className="quiz-feedback paper" key={g.question_number}>
             <h3>
               {
                 questions.find((x) => x.question_number === g.question_number)
@@ -107,7 +155,9 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
               }
             </h3>
             <details>
-              <summary>Your answer</summary>
+              <summary>
+                Your answer <ChevronDown size={18} />
+              </summary>
               <p className="whitespace-pre-wrap">{g.extracted_answer}</p>
             </details>
             <Feedback grade={g} title={"Question " + g.question_number} />
@@ -116,72 +166,94 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
       </div>
     );
   return (
-    <section className="flow">
-      <div>
-        <small>
-          Session {session_id} · {quiz.act_name} · {questions.length} questions
-          · {quiz.total_max_marks} marks
-        </small>
-        <h2>{quiz.topic}</h2>
-      </div>
-      <nav aria-label="Quiz steps" className="row steps">
-        {questions.map((q, i) => (
-          <button
-            key={i}
-            disabled={busy}
-            className="chip"
-            aria-label={
-              "Question " +
-              q.question_number +
-              (answers[q.question_number]?.trim()
-                ? ", answered"
-                : ", unanswered")
-            }
-            aria-current={i === index ? "step" : undefined}
-            onClick={() => jump(i)}
-          >
-            {q.question_number}
-            {answers[q.question_number]?.trim() ? " ✓" : ""}
-          </button>
-        ))}
-        <Button
-          variant={review ? "default" : "outline"}
-          size="sm"
-          disabled={busy}
-          onClick={() => jump(questions.length)}
-        >
-          Review
-        </Button>
-        <small>
-          {batch.length} of {questions.length} typed answers
-        </small>
-      </nav>
-      <progress
-        aria-label="Typed quiz progress"
-        value={batch.length}
-        max={questions.length}
-      />
-      {review ? (
-        <div className="paper flow">
-          <h2>Review answers</h2>
-          {questions.map((q, i) => (
-            <button
-              key={i}
-              className="review-row between"
+    <section className="quiz-practice">
+      {!review && (
+        <>
+          <div className="quiz-topic">
+            <h2>{quiz.topic}</h2>
+            <small>
+              {quiz.act_name} · {questions.length} questions ·{" "}
+              {quiz.total_max_marks} marks
+            </small>
+          </div>
+          <nav aria-label="Quiz steps" className="quiz-steps">
+            <div className="quiz-numbers">
+              {questions.map((q, i) => (
+                <button
+                  key={i}
+                  disabled={busy}
+                  className="quiz-number"
+                  data-answered={!!answers[q.question_number]?.trim()}
+                  aria-label={
+                    "Question " +
+                    q.question_number +
+                    (answers[q.question_number]?.trim()
+                      ? ", answered"
+                      : ", unanswered")
+                  }
+                  aria-current={i === index ? "step" : undefined}
+                  onClick={() => jump(i)}
+                >
+                  {q.question_number}
+                  {answers[q.question_number]?.trim() && (
+                    <Check aria-hidden="true" size={13} />
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="quiz-progress">
+              <small>
+                {batch.length} of {questions.length} typed answers
+              </small>
+              <progress
+                aria-label="Typed quiz progress"
+                value={batch.length}
+                max={questions.length}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
               disabled={busy}
-              onClick={() => jump(i)}
+              onClick={() => jump(questions.length)}
             >
-              <span>
-                {q.question_number}. {q.question_text}
-              </span>
-              <b>
-                {answers[q.question_number]?.trim() ? "Answered" : "Unanswered"}
-                {single[q.question_number] ? " · File graded separately" : ""}
-              </b>
-            </button>
-          ))}
-          <p>
-            {batch.length} typed answers · {max} marks available
+              Review
+            </Button>
+          </nav>
+        </>
+      )}
+      {review ? (
+        <div className="quiz-review">
+          <div className="quiz-review-heading">
+            <h2>Review answers</h2>
+            <p className="muted">
+              {quiz.topic} · Select a question to edit your answer.
+            </p>
+          </div>
+          {questions.map((q, i) => {
+            const answered = !!answers[q.question_number]?.trim();
+            return (
+              <button
+                key={q.question_number}
+                className="quiz-review-row"
+                disabled={busy}
+                onClick={() => jump(i)}
+              >
+                <span className="quiz-index">{q.question_number}</span>
+                <span>{q.question_text}</span>
+                <span className="quiz-state" data-answered={answered}>
+                  {answered ? "Answered" : "Unanswered"}
+                  {single[q.question_number] && (
+                    <small>File graded separately</small>
+                  )}
+                </span>
+                <Pencil size={16} aria-hidden="true" />
+              </button>
+            );
+          })}
+          <p className="quiz-total">
+            {batch.length} typed {batch.length === 1 ? "answer" : "answers"} ·{" "}
+            {max} marks available
           </p>
           {invalid && (
             <p role="alert">
@@ -195,12 +267,14 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
                 checked={confirm}
                 onChange={(e) => check(e.target.checked)}
               />
-              Grade only the {batch.length} answered questions out of {max}{" "}
-              marks.
+              Grade {batch.length === 1 ? "this answer" : "these answers"} and
+              skip the {questions.length - batch.length} unanswered{" "}
+              {questions.length - batch.length === 1 ? "question" : "questions"}
+              .
             </label>
           )}
           <Status task={task} />
-          <div className="row between">
+          <div className="quiz-navigation">
             <Button
               variant="outline"
               disabled={busy}
@@ -220,50 +294,60 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
           </div>
         </div>
       ) : (
-        <div className="flow" key={index}>
-          <div className="paper flow">
-            <small>
-              Question {n} · {item.question_type.replaceAll("_", " ")} ·{" "}
-              {item.max_marks} marks
-            </small>
+        <div key={index}>
+          <div className="quiz-question">
+            <div className="between quiz-meta">
+              <span>
+                Question {n} ·{" "}
+                {item.question_type
+                  .replaceAll("_", " ")
+                  .toLowerCase()
+                  .replace(/^./, (c) => c.toUpperCase())}
+              </span>
+              <span>{item.max_marks} marks</span>
+            </div>
             <h3>{item.question_text}</h3>
-            <label>
-              Your answer
+            <div className="incident-box quiz-editor">
               <textarea
-                rows={5}
+                aria-label="Your answer"
+                aria-describedby="answer-count"
+                rows={4}
                 maxLength={5000}
                 placeholder="Write your answer…"
                 value={answers[n] || ""}
                 onChange={(e) => write(e.target.value)}
               />
-              <small>{answers[n]?.length || 0} / 5,000</small>
-            </label>
-            {!single[n] && (
-              <details className="extra">
-                <summary>Use audio or a handwritten image</summary>
-                <Attachment
-                  kind="both"
-                  file={files[n]}
-                  setFile={(file) => attach({ ...files, [n]: file })}
-                  onText={(t) =>
-                    write([answers[n], t].filter(Boolean).join(" "))
-                  }
-                  disabled={busy}
-                />
-                <p className="muted">
-                  File grading saves a separate single-question attempt.
-                  Transcribe audio into your text answer to include it in the
-                  combined grade instead.
-                </p>
-                {files[n] && (
-                  <Button variant="outline" disabled={busy} onClick={gradeFile}>
-                    Grade this file separately
-                  </Button>
-                )}
-              </details>
-            )}
+              <small id="answer-count">{answers[n]?.length || 0} / 5,000</small>
+              {!single[n] && (
+                <details className="quiz-attachment">
+                  <summary>
+                    <Paperclip size={17} /> Use audio or a handwritten image{" "}
+                    <ChevronDown size={16} />
+                  </summary>
+                  <Attachment
+                    kind="both"
+                    showFileHint={false}
+                    file={files[n]}
+                    setFile={(file) => attach({ ...files, [n]: file })}
+                    onText={(t) =>
+                      write([answers[n], t].filter(Boolean).join(" "))
+                    }
+                    disabled={busy}
+                  />
+                  {files[n] && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={gradeFile}
+                    >
+                      Grade this file separately
+                    </Button>
+                  )}
+                </details>
+              )}
+            </div>
             <Status task={task} />
-            <div className="row between">
+            <div className="quiz-navigation">
               <Button
                 variant="outline"
                 disabled={busy || index === 0}
@@ -295,92 +379,128 @@ function Studio() {
     [lang, language] = useState<Language>("en"),
     [quiz, show] = useState<Quiz>();
   const task = useTask();
+  const input = useRef<HTMLTextAreaElement>(null);
   if (quiz)
     return (
-      <Practice
-        quiz={quiz}
-        restart={() => {
-          show(undefined);
-          scrollToQuizTop();
-        }}
-      />
+      <div className="quiz-session">
+        <header className="between">
+          <h1>
+            <ClipboardList size={18} /> Quiz Studio
+          </h1>
+          <QuizHistoryLink />
+        </header>
+        <Practice
+          quiz={quiz}
+          restart={() => {
+            show(undefined);
+            scrollToQuizTop();
+          }}
+        />
+      </div>
     );
   return (
-    <form
-      className="paper flow"
-      onSubmit={(e) => {
-        e.preventDefault();
-        task.run(
-          "Preparing your questions",
-          (s) =>
-            api(
-              "tutor/quiz/generate",
-              { topic: topic.trim(), language: lang },
-              s,
-            ),
-          (r) => {
-            if (!r.questions.length)
-              throw Error("No questions returned. Try a more specific topic.");
-            show(r);
-            prefill("/app/quiz", "");
-          },
-        );
-      }}
-    >
-      <label>
-        Quiz topic
-        <textarea
-          rows={3}
-          minLength={3}
-          maxLength={500}
-          required
-          value={topic}
-          placeholder="For example, cheating under BNS Section 318"
-          onChange={(e) => set(e.target.value)}
-        />
-      </label>
-      <div className="row">
-        {["BNS Section 304", "Criminal conspiracy", "FIR under BNSS"].map(
-          (t) => (
-            <button
-              key={t}
-              className="chip"
-              type="button"
-              onClick={() => set(t)}
+    <>
+      <StudioTitle />
+      <form
+        className="incident-form quiz-setup"
+        onSubmit={(e) => {
+          e.preventDefault();
+          task.run(
+            "Preparing your questions",
+            (s) =>
+              api(
+                "tutor/quiz/generate",
+                { topic: topic.trim(), language: lang },
+                s,
+              ),
+            (r) => {
+              if (!r.questions.length)
+                throw Error(
+                  "No questions returned. Try a more specific topic.",
+                );
+              show(r);
+              scrollToQuizTop();
+              prefill("/app/quiz", "");
+            },
+          );
+        }}
+      >
+        <div className="incident-box">
+          <textarea
+            aria-label="Quiz topic"
+            ref={input}
+            rows={3}
+            minLength={3}
+            maxLength={500}
+            required
+            readOnly={!!task.busy}
+            value={topic}
+            placeholder="Enter a topic, Act or section, like cheating under BNS Section 318…"
+            onChange={(e) => set(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                e.nativeEvent.keyCode !== 229 &&
+                !matchMedia("(pointer: coarse)").matches
+              ) {
+                e.preventDefault();
+                if (!e.repeat && !task.busy && topic.trim().length >= 3)
+                  e.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <div className="incident-toolbar">
+            <Picker<Language>
+              label="Answer language"
+              options={{ en: "English", hi: "हिन्दी", hinglish: "Hinglish" }}
+              value={lang}
+              onChange={language}
+              icon={Languages}
+            />
+            <Button
+              className="quiz-generate"
+              type="submit"
+              disabled={!!task.busy || topic.trim().length < 3}
             >
-              {t}
-            </button>
-          ),
-        )}
-      </div>
-      <p className="muted">
-        Your topic, generated questions and graded answers will be saved to your
-        account.
-      </p>
-      <Status task={task} />
-      <div className="row between">
-        <LanguageSelect value={lang} onChange={language} />
-        <Button type="submit" disabled={!!task.busy || topic.trim().length < 3}>
-          Generate quiz <ArrowRight />
-        </Button>
-      </div>
-    </form>
+              Generate quiz <ArrowRight />
+            </Button>
+          </div>
+          <Status task={task} cancelable />
+        </div>
+        <div className="incident-examples">
+          <small>Try a topic</small>
+          {["BNS Section 304", "Criminal conspiracy", "FIR under BNSS"].map(
+            (t) => (
+              <button
+                key={t}
+                className="chip"
+                type="button"
+                disabled={!!task.busy}
+                onClick={() => {
+                  set(t);
+                  input.current?.focus();
+                }}
+              >
+                {t}
+              </button>
+            ),
+          )}
+        </div>
+        <p className="muted quiz-note">
+          Your topic, generated questions and graded answers will be saved to
+          your account.
+        </p>
+      </form>
+    </>
   );
 }
 export default function Page() {
+  const { profile } = useSession();
   return (
     <>
-      <PageTitle
-        title="Quiz Studio"
-        desc="Practise exam questions on an Act, topic or section."
-      >
-        <Button asChild variant="outline" size="sm">
-          <Link href="/app/quiz/history">
-            <History />
-            Quiz history
-          </Link>
-        </Button>
-      </PageTitle>
+      {!profile?.access && <StudioTitle />}
       <Gate>
         <Studio />
       </Gate>

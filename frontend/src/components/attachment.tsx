@@ -151,6 +151,7 @@ type Props = {
   file?: File;
   setFile: (file?: File) => void;
   kind?: "image" | "audio" | "both";
+  showFileHint?: boolean;
   onText?: (s: string) => void;
   disabled?: boolean;
 };
@@ -158,6 +159,7 @@ export function Attachment({
   file,
   setFile,
   kind = "audio",
+  showFileHint = true,
   onText,
   disabled,
 }: Props) {
@@ -282,7 +284,9 @@ export function Attachment({
           )}
         </div>
       )}
-      {!recording && <small>{accept.replaceAll(",", ", ")} · 25 MB max</small>}
+      {showFileHint && !recording && (
+        <small>{accept.replaceAll(",", ", ")} · 25 MB max</small>
+      )}
       {file && !recording && (
         <div className="flow">
           <p>

@@ -1,8 +1,18 @@
+import type { Cite } from "./questions/results";
 import type { Grade } from "@/lib/types";
 import { CopyButton } from "./controls";
 import { SourceDialog } from "./evidence";
 import { BookOpen, ChevronDown } from "lucide-react";
-export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
+export function Feedback({
+  grade: g,
+  title,
+  cited,
+}: {
+  grade: Grade;
+  title: string;
+  cited?: Cite;
+}) {
+  const render = cited ?? ((text: string) => text);
   const pillars = Object.entries(g.irac_breakdown || {});
   const text = [
     title,
@@ -18,7 +28,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
     .filter(Boolean)
     .join("\n");
   return (
-    <article className="paper flow answer">
+    <article className={cited ? "flow answer" : "paper flow answer"}>
       <div className="between row">
         <h2>{title}</h2>
         <span className="score">
@@ -34,7 +44,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
           </small>
         </div>
       )}
-      {g.feedback && <p>{g.feedback}</p>}
+      {g.feedback && <p>{render(g.feedback)}</p>}
       {pillars.map(([name, item]) => (
         <section key={name} className="rubric">
           <div className="between">
@@ -44,7 +54,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
             </span>
           </div>
           <progress value={item.score} max={item.max_score} aria-label={name} />
-          <p>{item.critique}</p>
+          <p>{render(item.critique)}</p>
         </section>
       ))}
       {!!g.missing_elements?.length && (
@@ -52,7 +62,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
           <h3>Missing elements</h3>
           <ul>
             {g.missing_elements.map((x, i) => (
-              <li key={i}>{x}</li>
+              <li key={i}>{render(x)}</li>
             ))}
           </ul>
         </section>
@@ -60,7 +70,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
       {g.improvement_advice && (
         <section>
           <h3>How to improve</h3>
-          <p>{g.improvement_advice}</p>
+          <p>{render(g.improvement_advice)}</p>
         </section>
       )}
       {g.model_answer && (
@@ -68,7 +78,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
           <summary>
             Model answer <ChevronDown />
           </summary>
-          <p>{g.model_answer}</p>
+          <p>{render(g.model_answer)}</p>
         </details>
       )}
       <p className="muted">
@@ -77,7 +87,7 @@ export function Feedback({ grade: g, title }: { grade: Grade; title: string }) {
       </p>
       <div className="row">
         <CopyButton text={text} label="Copy feedback" />
-        {!!g.citation_details?.length && (
+        {!cited && !!g.citation_details?.length && (
           <SourceDialog items={g.citation_details}>
             <BookOpen /> View grading sources ({g.citation_details.length})
           </SourceDialog>

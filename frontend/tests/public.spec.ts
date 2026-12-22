@@ -5,7 +5,8 @@ test("bidirectional map and drafts", async ({ page: p }) => {
   await p.getByText("Find mapping").click();
   await expect(p.locator("article")).toContainText("BNS Section 318(4)");
   await p.getByText("Act and section").click();
-  await p.locator("select").selectOption("BNS");
+  await p.getByRole("button", { name: "Act, IPC" }).click();
+  await p.getByRole("option", { name: "BNS", exact: true }).click();
   await p.getByRole("textbox").fill("318");
   await p.getByText("Find mapping").click();
   await expect(p.locator("article")).toContainText("IPC Section 420");
@@ -131,16 +132,21 @@ test("fixture · normalized mode, cancellation, retained draft, fallback sources
   await p.goto("/app/tutor");
   const q = p.getByLabel("Ask Law Tutor");
   await q.fill("Explain theft /summary \\points");
-  await p.getByText("Ask Tutor", { exact: true }).click();
+  const send = p.getByRole("button", { name: "Ask Tutor", exact: true });
+  await send.click();
   await p.getByText("Cancel").click();
   await expect(q).toHaveValue(/Explain theft/);
-  await p.getByText("Ask Tutor", { exact: true }).click();
+  await send.click();
   await expect(p.locator("#request-error")).toContainText("Unavailable");
   await expect(q).toHaveValue(/Explain theft/);
-  await p.getByText("Ask Tutor", { exact: true }).click();
+  await send.click();
   await expect(p.locator(".turn")).toHaveCount(1);
   await expect(p.locator(".answer")).toContainText("<b>Example</b>");
-  await expect(p.locator(".source-panel")).toContainText("Only a source label");
+  await expect(p.locator(".incident-sources")).toHaveCount(0);
+  await p.getByRole("button", { name: /View sources/ }).click();
+  await expect(p.locator(".incident-sources")).toContainText(
+    "Only a source label",
+  );
 });
 
 test("fixture · recording appends to the current draft and releases the microphone", async ({
@@ -204,6 +210,24 @@ test("fixture · recording appends to the current draft and releases the microph
   expect(await stopped()).toBe(true);
   await expect(draft).toHaveValue("Yesterday morning मेरा बैग चोरी हो गया।");
   expect(requests).toBe(1);
+
+  await p.route("**/api/v1/auth/session", (r) =>
+    r.fulfill({
+      json: { access: true, user: { full_name: "Fixture Student" } },
+    }),
+  );
+  await p.goto("/app/tutor");
+  const question = p.getByLabel("Ask Law Tutor");
+  await question.fill("Explain");
+  await p.getByRole("button", { name: "Dictate question" }).click();
+  await expect(p.getByRole("timer")).toContainText("0:01");
+  await p.getByRole("button", { name: "Stop" }).click();
+  await expect(p.getByLabel("Recording preview")).toBeVisible();
+  expect(requests).toBe(1);
+  await p.getByRole("button", { name: "Transcribe to editable text" }).click();
+  await expect(question).toHaveValue("Explain मेरा बैग चोरी हो गया।");
+  expect(await stopped()).toBe(true);
+  expect(requests).toBe(2);
 });
 test("fixture · false, unknown and missing evidence stay distinct", async ({
   page: p,

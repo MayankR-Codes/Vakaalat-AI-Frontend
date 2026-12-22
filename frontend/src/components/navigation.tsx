@@ -457,6 +457,7 @@ export function Workspace({
         {profile ? (
           <Link
             href={profile.user ? "/app/account" : "/login?next=" + path}
+            className={profile.user ? "side-account" : undefined}
             aria-label={profile.user ? "Account" : "Sign in"}
           >
             {profile.user ? <UserRound /> : <CircleUserRound />}

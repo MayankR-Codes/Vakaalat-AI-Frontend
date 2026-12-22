@@ -1,0 +1,393 @@
+/* The answer scrolls beneath the two floating controls. */
+.workspace .work-panel:has(.incident-thread) {
+  overflow: clip;
+}
+.workspace .work-panel .work-main:has(> .incident-thread) {
+  --gutter: clamp(20px, 3vw, 48px);
+  --column: min(760px, 100% - 2 * var(--gutter));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  --dock-gap: max(16px, env(safe-area-inset-bottom));
+  --answer-bottom: calc(var(--dock-height, 108px) + var(--dock-gap) + 18px);
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  transition: none;
+}
+.work-main:has(> .incident-thread) > .incident-form {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 2;
+  width: var(--column);
+  margin-bottom: var(--dock-gap);
+}
+.incident-thread {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.incident-tools,
+.incident-result {
+  width: var(--column);
+  margin-inline: auto;
+}
+.incident-tools {
+  grid-area: 1 / 1;
+  align-self: start;
+  pointer-events: none;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: clamp(12px, 2vh, 24px) 10px;
+}
+.incident-tools .btn {
+  pointer-events: auto;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  box-shadow: 0 3px 12px #30271912;
+}
+.incident-tools .btn:hover {
+  background: var(--soft);
+  border-color: var(--teal);
+}
+.incident-tools .ghost {
+  color: var(--teal);
+}
+.incident-scroll,
+.incident-sources ol {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  outline-offset: -3px;
+}
+.incident-scroll {
+  grid-area: 1 / 1;
+  scroll-padding-block: 80px var(--answer-bottom);
+  mask-image: linear-gradient(
+    transparent,
+    black 72px,
+    black calc(100% - var(--answer-bottom)),
+    transparent
+  );
+}
+.incident-scroll:focus {
+  outline: none;
+}
+.incident-scroll:focus-visible {
+  box-shadow: inset 3px 0 var(--teal);
+}
+.incident-result {
+  min-height: 100%;
+  padding: 80px 0 var(--answer-bottom);
+}
+.incident-result:not(:last-child) {
+  min-height: auto;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.tutor-note {
+  margin: 20px auto 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.tutor-audio {
+  margin-top: 12px;
+}
+.tutor-audio audio {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+}
+.incident-result .turn {
+  padding: 0;
+  margin: 0;
+}
+.incident-result .turn .answer {
+  padding: 0;
+}
+.incident-query {
+  margin: 0 0 22px auto;
+  padding: 12px 18px;
+  width: fit-content;
+  max-width: 84%;
+  background: var(--soft);
+  border-radius: 20px 20px 5px 20px;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.incident-query summary,
+.incident-sources summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: normal;
+}
+.incident-query summary svg,
+.incident-sources summary svg {
+  flex: none;
+}
+.incident-query details[open] svg,
+.incident-sources details[open] svg {
+  transform: rotate(180deg);
+}
+.incident-query details[open] summary {
+  justify-content: flex-end;
+  color: var(--teal-dark);
+}
+.incident-query details[open] summary span:first-child,
+.incident-query details:not([open]) summary span:last-child {
+  display: none;
+}
+.incident-query details:not([open]) summary span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: clip;
+}
+.incident-result .notice {
+  margin-bottom: 12px;
+}
+.incident-result .answer > strong,
+.incident-result .answer > small {
+  display: block;
+}
+.incident-result .answer > h2,
+.incident-result .answer > strong {
+  margin-top: 7px;
+}
+.incident-result .inset {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.incident-result .inset .row {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.incident-result .incident-help {
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+.incident-help a,
+.incident-citation {
+  color: var(--teal-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.incident-result .incident-help h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    600 1rem/1.4 "Inter Variable",
+    sans-serif;
+  color: var(--teal-dark);
+}
+.incident-help svg {
+  flex-shrink: 0;
+  width: 20px;
+}
+.incident-result .incident-help p {
+  margin-top: 6px;
+  line-height: 1.6;
+}
+.incident-thread ~ .incident-form .incident-box {
+  padding: 14px 14px 12px;
+}
+.incident-thread ~ .incident-form .incident-box textarea:not([hidden]) {
+  min-height: 1lh;
+  max-height: 20dvh;
+  font-size: 1rem;
+}
+.incident-thread ~ .incident-form .incident-toolbar {
+  margin-top: 10px;
+}
+.workspace .work-panel .work-main:has(> .incident-sources) {
+  --sources-width: clamp(300px, 32%, 420px);
+  grid-template-columns: minmax(0, 1fr) var(--sources-width);
+  --gutter: clamp(16px, 2vw, 32px);
+}
+.incident-sources {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--white);
+  overflow-wrap: anywhere;
+  overflow: clip;
+}
+/* Keep the chat column in place while the inset reader grows over it. */
+.work-main > .incident-sources {
+  grid-area: 1 / 1 / -1 / -1;
+  justify-self: end;
+  z-index: 3;
+  width: calc(var(--sources-width) - 12px);
+  min-height: 0;
+  margin: 12px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow:
+    0 4px 18px #3027190a,
+    0 1px 3px #30271905;
+}
+.incident-sources > .between {
+  padding: 12px 18px;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.work-main > .incident-sources[data-expanded="true"] {
+  width: calc(100% - 24px);
+}
+.work-main:has(> .incident-sources[data-expanded="true"])
+  > :is(.incident-thread, .incident-form) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-main > .incident-sources {
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .work-main:has(> .incident-sources) > :is(.incident-thread, .incident-form) {
+    transition:
+      opacity 200ms ease-out,
+      visibility 200ms;
+  }
+  [role="dialog"].incident-sources {
+    transition:
+      min-height 280ms ease-out,
+      max-height 280ms ease-out,
+      border-radius 280ms ease-out;
+  }
+}
+.incident-sources ol {
+  padding: 0 20px 24px;
+}
+.incident-sources li + li {
+  border-top: 1px solid var(--line);
+}
+.incident-sources summary {
+  padding-block: 16px;
+  font-size: 0.91rem;
+  font-weight: 550;
+  color: var(--teal-dark);
+}
+.incident-sources .excerpt {
+  padding-bottom: 22px;
+}
+.incident-sources .excerpt h3 {
+  font-size: 1.55rem;
+}
+.incident-sources .excerpt blockquote {
+  white-space: pre-line;
+  font-size: 1rem;
+  padding: 14px;
+  line-height: 1.65;
+}
+.incident-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #13243655;
+  z-index: 80;
+}
+@media (max-width: 960px) {
+  .workspace .work-panel:has(.incident-thread) {
+    height: calc(min(100dvh, var(--incident-viewport, 100dvh)) - 70px);
+  }
+  .workspace .work-panel .work-main:has(> .incident-thread) {
+    --gutter: 16px;
+  }
+  .incident-sources {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 81;
+    min-height: 0;
+    max-height: 82dvh;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .incident-sources h2 {
+    font-size: 2rem;
+  }
+  .incident-sources[data-expanded="true"] {
+    min-height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  .incident-tools .btn {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+  .incident-thread ~ .incident-form .incident-box {
+    padding: 12px 10px 10px;
+  }
+  .incident-thread ~ .incident-form .incident-box textarea:not([hidden]) {
+    max-height: min(20dvh, var(--incident-viewport, 100dvh) * 0.2);
+  }
+  .incident-query {
+    max-width: 92%;
+    font-size: 0.93rem;
+  }
+  .incident-result .inset {
+    padding: 16px;
+  }
+}
+@media (max-width: 520px) {
+  .incident-form[data-audio-preview="true"] .incident-actions {
+    gap: 3px;
+  }
+  .incident-form[data-audio-preview="true"] .picker-button {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .incident-form[data-audio-preview="true"] .picker-button svg:first-child {
+    display: none;
+  }
+  .incident-form[data-audio-preview="true"] .picker-button svg:last-child {
+    flex-shrink: 0;
+  }
+  .incident-thread ~ .incident-form .incident-options {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .incident-thread ~ .incident-form .picker-button {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .incident-thread ~ .incident-form .picker-button svg {
+    flex-shrink: 0;
+  }
+  .incident-form[data-audio-preview="true"] .incident-options {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+  }
+  .incident-form[data-audio-preview="true"] .picker-button span {
+    min-width: 0;
+  }
+}
+@media (max-width: 379px) {
+  .incident-thread ~ .incident-form .picker-button svg:first-child {
+    display: none;
+  }
+}
+@media (min-width: 961px) and (max-height: 700px) {
+  .incident-query {
+    margin-bottom: 14px;
+  }
+  .incident-result .answer > * + * {
+    margin-top: 10px;
+  }
+  .incident-result .answer h3 + p {
+    margin-top: 5px;
+  }
+}

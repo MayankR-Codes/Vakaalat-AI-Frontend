@@ -1,12 +1,23 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, BookOpen, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Mapping } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/navigation";
+import { Picker } from "@/components/questions/picker";
 import { useTask, Status, useSession } from "@/components/session";
+
+const acts = {
+  IPC: "IPC",
+  BNS: "BNS",
+  CrPC: "CrPC",
+  BNSS: "BNSS",
+  IEA: "IEA",
+  BNSA: "BSA",
+};
+
 export default function Mapper() {
   const [fields, toggle] = useState(false),
     [query, set] = useState(""),
@@ -75,16 +86,16 @@ export default function Mapper() {
         </div>
         {fields ? (
           <div className="map-fields">
-            <label>
-              Act
-              <select value={act} onChange={(e) => choose(e.target.value)}>
-                {["IPC", "BNS", "CrPC", "BNSS", "IEA", "BNSA"].map((v) => (
-                  <option value={v} key={v}>
-                    {v === "BNSA" ? "BSA" : v}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="map-act">
+              <span>Act</span>
+              <Picker
+                label="Act"
+                options={acts}
+                value={act}
+                onChange={choose}
+                icon={BookOpen}
+              />
+            </div>
             <label>
               Section
               <input

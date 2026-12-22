@@ -1,18 +1,22 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowUp, Mic, BookOpen } from "lucide-react";
+import { BookOpen, GraduationCap } from "lucide-react";
 import { api } from "@/lib/api";
 import { sampleQuestions } from "@/lib/sample-questions";
-import { modes, type Explanation, type Language, type Mode } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Gate, Status, useTask, useSession } from "@/components/session";
+import { modes, type Explanation, type Mode } from "@/lib/types";
+import { Gate, useSession } from "@/components/session";
 import { PageTitle } from "@/components/navigation";
-import { LanguageSelect, OutputActions } from "@/components/controls";
-import { Reading, SourceLinks } from "@/components/evidence";
-import { Attachment } from "@/components/attachment";
+import { OutputActions } from "@/components/controls";
+import { useComposer, QuestionForm } from "@/components/questions/composer";
+import { Picker } from "@/components/questions/picker";
+import { Results, type Turn, type Cite } from "@/components/questions/results";
 
-type Turn = { question: string; lang: Language; answer: Explanation };
+const examples = {
+  "IPC Section 420": sampleQuestions[0],
+  "Theft under BNS": sampleQuestions[1],
+  Snatching: sampleQuestions[2],
+};
 function parse(text: string, mode: Mode) {
   const question = text
     .replace(
@@ -25,17 +29,20 @@ function parse(text: string, mode: Mode) {
     .trim();
   return { question, mode, query: question + " \\" + mode };
 }
+
 function Message({
   turn,
+  cited,
   change,
   disabled,
 }: {
-  turn: Turn;
+  turn: Turn<Explanation> & { data: Explanation };
+  cited: Cite;
   change: (m: Mode) => void;
   disabled: boolean;
 }) {
   const { prefill } = useSession();
-  const { question, lang, answer: a } = turn;
+  const { query: question, language: lang, data: a } = turn;
   const out = a.mode === "out_of_scope";
   const text = [
     a.topic,
@@ -53,15 +60,14 @@ function Message({
     .filter(Boolean)
     .join("\n");
   return (
-    <div className="turn flow">
-      <div className="bubble">{question}</div>
+    <div className="turn">
       <article className="flow answer" lang={lang === "hi" ? "hi" : "en"}>
         <span className="row teal">
           <BookOpen />
           Law Tutor ·{" "}
           {a.mode === "out_of_scope" ? "Outside scope" : modes[a.mode]}
         </span>
-        <h2>{a.topic}</h2>
+        <h2>{cited(a.topic)}</h2>
         {!out && (
           <p className="muted">
             {[a.act_name, a.new_law_section, a.old_law_equivalent]
@@ -69,12 +75,12 @@ function Message({
               .join(" · ")}
           </p>
         )}
-        {a.full_explanation && <p>{a.full_explanation}</p>}
-        {a.summary && <p>{a.summary}</p>}
+        {a.full_explanation && <p>{cited(a.full_explanation)}</p>}
+        {a.summary && <p>{cited(a.summary)}</p>}
         {!!a.points?.length && (
           <ul>
             {a.points.map((p, i) => (
-              <li key={i}>{p}</li>
+              <li key={i}>{cited(p)}</li>
             ))}
           </ul>
         )}
@@ -83,7 +89,7 @@ function Message({
             <h3>Keywords</h3>
             <ul>
               {a.keywords.map((p, i) => (
-                <li key={i}>{p}</li>
+                <li key={i}>{cited(p)}</li>
               ))}
             </ul>
           </section>
@@ -92,20 +98,20 @@ function Message({
           <section>
             <h3>Act quotes</h3>
             {a.official_quotes.map((q, i) => (
-              <blockquote key={i}>{q}</blockquote>
+              <blockquote key={i}>{cited(q)}</blockquote>
             ))}
           </section>
         )}
         {a.punishment_and_bail && (
           <section>
             <h3>Punishment and bail</h3>
-            <p>{a.punishment_and_bail}</p>
+            <p>{cited(a.punishment_and_bail)}</p>
           </section>
         )}
         {a.real_world_example && (
           <section>
             <h3>Example</h3>
-            <p>{a.real_world_example}</p>
+            <p>{cited(a.real_world_example)}</p>
           </section>
         )}
         {!a.summary &&
@@ -121,7 +127,11 @@ function Message({
         {!out && (
           <>
             <OutputActions text={text} lang={lang} audio={a.audio_url} />
-            <SourceLinks data={a} />
+            {!a.source_citations?.length && !a.citation_details?.length && (
+              <small className="muted">
+                No sources were returned with this answer.
+              </small>
+            )}
           </>
         )}
         <div className="row">
@@ -166,178 +176,176 @@ function Message({
     </div>
   );
 }
+
+type Request = Turn<Explanation> & {
+  mode: Mode;
+  original: string;
+  repeat: boolean;
+};
+
 function Chat() {
   const { draft, prefill } = useSession();
-  const [q, set] = useState(() => draft("/app/tutor")),
-    [mode, select] = useState<Mode>("full"),
-    [lang, language] = useState<Language>("en");
-  const [thread, push] = useState<Turn[]>([]),
-    [file, attach] = useState<File>(),
-    [voice, toggle] = useState(false);
-  const task = useTask();
+  const [mode, select] = useState<Mode>("full");
+  const [thread, setThread] = useState<Turn<Explanation>[]>([]);
+  const [pending, setPending] = useState<Request>();
+  const docked = !!pending || thread.length > 0;
+  const {
+    q,
+    lang,
+    busy,
+    analysis,
+    form,
+    recording,
+    begin,
+    restore,
+    reset,
+    edit,
+  } = useComposer(docked, { initial: draft("/app/tutor"), reviewAudio: true });
   const parsed = parse(q, mode);
-  const latest = useRef<HTMLDivElement>(null);
-  function submit(text = q, style = mode, repeat = false) {
-    const data = parse(text, style);
-    if (data.query.length > 1000 || data.question.length < 3) {
-      if (repeat) {
-        set(data.question);
-        select(style);
-      }
+
+  function send(request: Request) {
+    if (busy) return;
+    const { query, language, mode, original, repeat } = request;
+    const tagged = parse(query, mode).query;
+    if (tagged.length > 1000 || query.length < 3) {
+      edit(query);
+      select(mode);
       return;
     }
-    task.run(
+    begin(repeat ? undefined : original);
+    setPending(request);
+    analysis.run(
       "Researching your question",
-      (s) =>
-        api(
-          "tutor/explain",
-          { query: data.query, include_audio: false, language: lang },
-          s,
-        ),
-      (answer) => {
-        push((t) => [...t, { answer, question: data.question, lang }]);
-        if (!repeat) {
-          set("");
-          prefill("/app/tutor", "");
-          attach(undefined);
-          toggle(false);
+      async (signal) => {
+        try {
+          return await api(
+            "tutor/explain",
+            { query: tagged, include_audio: false, language },
+            signal,
+          );
+        } catch (error) {
+          if (!signal.aborted && !repeat) restore(original);
+          throw error;
         }
-        select(data.mode);
-        requestAnimationFrame(() =>
-          latest.current?.scrollIntoView({ block: "start" }),
-        );
+      },
+      (data) => {
+        setThread((previous) => [...previous, { query, language, data }]);
+        setPending(undefined);
+        if (!repeat) prefill("/app/tutor", "");
+        select(mode);
       },
     );
   }
+  function restart() {
+    setPending(undefined);
+    setThread([]);
+    prefill("/app/tutor", "");
+    reset();
+  }
+  function cancel() {
+    if (!pending) return;
+    analysis.cancel();
+    setPending(undefined);
+    if (!pending.repeat) restore(pending.original);
+    if (!thread.length) reset(q || pending.original);
+  }
   return (
-    <div className="chat">
-      {!thread.length && (
-        <div className="flow suggestions">
-          <h2>What would you like to understand?</h2>
-          <div className="row">
-            {sampleQuestions.map((question) => (
-              <button
-                key={question}
-                className="chip"
-                onClick={() => set(question)}
-              >
-                {question}
-              </button>
-            ))}
-          </div>
-        </div>
+    <>
+      {docked ? (
+        <Results<Explanation>
+          title="Law Tutor"
+          newLabel="New question"
+          regionLabel="Law Tutor answers"
+          turns={pending ? [...thread, pending] : thread}
+          task={analysis}
+          recording={recording}
+          onNew={restart}
+          onCancel={cancel}
+          onRetry={() => {
+            if (pending) send(pending);
+          }}
+          renderAnswer={(data, turn, cited) => (
+            <Message
+              turn={{ ...turn, data }}
+              cited={cited}
+              disabled={busy}
+              change={(next) =>
+                send({
+                  query: turn.query,
+                  language: lang,
+                  mode: next,
+                  original: turn.query,
+                  repeat: true,
+                })
+              }
+            />
+          )}
+        />
+      ) : (
+        <PageTitle
+          title="Law Tutor"
+          desc="Explore Indian law with study modes and excerpts from the Acts."
+        />
       )}
-      {thread.map((turn, i) => {
-        const last = i === thread.length - 1;
-        const body = (
-          <Message
-            turn={turn}
-            disabled={!!task.busy}
-            change={(m) => submit(turn.question, m, true)}
-          />
-        );
-        return (
-          <div key={i} ref={last ? latest : undefined}>
-            {last ? <Reading data={turn.answer}>{body}</Reading> : body}
-          </div>
-        );
-      })}
-      <form
-        className="composer paper flow"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
+      <QuestionForm
+        form={form}
+        label="Ask Law Tutor"
+        sendLabel="Ask Tutor"
+        micLabel="Dictate question"
+        placeholder={
+          docked
+            ? "Ask a new question about Indian law…"
+            : "Ask about an Act, a section or a legal concept…"
+        }
+        examples={examples}
+        minimum={3}
+        short={parsed.question.length < 3}
+        overLimit={parsed.query.length > 1000}
+        limitMessage={
+          parsed.query.length > 1000
+            ? "Shorten your question. The mode tag counts towards 1,000 characters."
+            : undefined
+        }
+        onSubmit={() =>
+          send({
+            query: parsed.question,
+            mode: parsed.mode,
+            language: lang,
+            original: q,
+            repeat: false,
+          })
+        }
       >
-        <div className="row mode-list" role="group" aria-label="Study mode">
-          {(Object.keys(modes) as Mode[]).map((m) => (
-            <button
-              type="button"
-              key={m}
-              className="chip"
-              aria-pressed={m === parsed.mode}
-              disabled={!!task.busy}
-              onClick={() => {
-                set(parsed.question);
-                select(m);
-              }}
-            >
-              {modes[m]}
-            </button>
-          ))}
-        </div>
-        <textarea
-          aria-label="Ask Law Tutor"
-          id="question"
-          placeholder="Ask about an Act, a section or a legal concept…"
-          value={q}
-          rows={3}
-          maxLength={1000}
-          disabled={!!task.busy}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              submit();
-            }
+        <Picker<Mode>
+          label="Study mode"
+          options={modes}
+          value={parsed.mode}
+          icon={GraduationCap}
+          onChange={(next) => {
+            edit(parsed.question);
+            select(next);
           }}
         />
-        {voice && (
-          <Attachment
-            file={file}
-            setFile={attach}
-            onText={(t) => set((q + " " + t).trim())}
-            disabled={!!task.busy}
-          />
-        )}
-        {parsed.query.length > 1000 && (
-          <p role="alert">
-            Shorten your question. The mode tag counts towards 1,000 characters.
-          </p>
-        )}
-        <Status task={task} cancelable />
-        <div className="between row">
-          <div className="row">
-            <LanguageSelect value={lang} onChange={language} />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Dictate question"
-              aria-expanded={voice}
-              onClick={() => toggle(!voice)}
-            >
-              <Mic />
-            </Button>
-          </div>
-          <div className="row">
-            <small>{parsed.question ? parsed.query.length : 0}/1000</small>
-            <Button
-              type="submit"
-              disabled={
-                !!task.busy ||
-                parsed.question.length < 3 ||
-                parsed.query.length > 1000
-              }
-            >
-              Ask Tutor <ArrowUp />
-            </Button>
-          </div>
-        </div>
-      </form>
-      <p className="muted note">
-        Each question stands alone. Include the section and relevant context
-        again. Check AI answers against the Act.
-      </p>
-    </div>
+      </QuestionForm>
+      {!docked && (
+        <p className="muted tutor-note">
+          Each question stands alone. Include the relevant context and check
+          answers against the Act.
+        </p>
+      )}
+    </>
   );
 }
 export default function Tutor() {
+  const { profile } = useSession();
   return (
     <>
-      <PageTitle
-        title="Law Tutor"
-        desc="Explore Indian law with study modes and excerpts from the Acts."
-      />
+      {!profile?.access && (
+        <PageTitle
+          title="Law Tutor"
+          desc="Explore Indian law with study modes and excerpts from the Acts."
+        />
+      )}
       <Gate>
         <Chat />
       </Gate>

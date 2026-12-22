@@ -109,6 +109,12 @@ export type Attempt = {
 };
 export type Results = Attempt & { results: Grade[] };
 export type HistoryItem = Attempt & { created_at: string };
+export type SearchRecord = {
+  id: number;
+  query: string;
+  created_at: string;
+  response: Partial<Incident & Explanation>;
+};
 export type Transcript = { text: string; detected_language: string };
 export type Responses = {
   "auth/session": Profile;
@@ -117,6 +123,8 @@ export type Responses = {
   "auth/subscribe": User;
   "auth/logout": { ok: true };
   "offense/law-map": { mappings: Mapping[]; count: number };
+  "offense/history": SearchRecord[];
+  "tutor/history": SearchRecord[];
   "offense/identify": Incident;
   "offense/identify-voice": Incident;
   "audio/transcribe": Transcript;

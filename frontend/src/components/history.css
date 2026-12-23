@@ -47,11 +47,6 @@
   font-weight: 400;
   text-wrap: balance;
 }
-.history-note {
-  margin-top: 20px;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
 .history > .btn {
   margin-top: 14px;
 }

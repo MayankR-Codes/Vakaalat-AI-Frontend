@@ -371,14 +371,6 @@ function Activity({ userId, view }: { userId: number; view: View }) {
           Show more <ChevronDown />
         </Button>
       )}
-      {view === "full" && (
-        <p className="history-note">
-          {(filter === "all" || filter === "quiz") &&
-            "Quiz Studio shows your latest 50 graded attempts. "}
-          {(filter === "all" || filter === "irac") &&
-            "IRAC feedback is saved only in this browser."}
-        </p>
-      )}
     </section>
   );
 }

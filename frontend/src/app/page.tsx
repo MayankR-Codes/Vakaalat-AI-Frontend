@@ -12,6 +12,14 @@ const questions = [
     "Coverage depends on the Acts indexed by the Vakalat API. The mapper covers selected sections. Check for amendments and confirm which law applied on the relevant date.",
   ],
   [
+    "How do I look up an old IPC section in the BNS?",
+    "Open Law Mapper and search for the IPC section number or a keyword. Compare the suggested BNS provisions and read the text of each section. Some older sections have more than one match.",
+  ],
+  [
+    "How can I practise writing a legal answer?",
+    "Use IRAC Coach to organise your answer into Issue, Rule, Application and Conclusion. Submit a draft for feedback, then revise how you apply the rule to the facts.",
+  ],
+  [
     "Do I need an account?",
     "You can describe an incident or compare sections without signing in. Sign in to see your history. Law Tutor, Quiz Studio and IRAC Coach require an account with active study access. Online checkout is unavailable.",
   ],

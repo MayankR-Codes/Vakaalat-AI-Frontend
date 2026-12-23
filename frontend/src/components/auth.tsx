@@ -194,6 +194,9 @@ export function Auth({ register, next }: { register: boolean; next: string }) {
         <Brand label="Vakalat AI" />
       </header>
       <main className="auth-wrap" id="main">
+        <aside className="auth-library">
+          <p>Read the law.<br /><em>See the source.</em></p>
+        </aside>
         <div className="paper auth-card" ref={cardRef}>
           <div>
             <h1>{register ? "Create your account" : "Welcome back"}</h1>

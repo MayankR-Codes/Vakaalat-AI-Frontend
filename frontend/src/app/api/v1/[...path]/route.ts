@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { multipartBytes, uploadMB } from "@/lib/upload-limits";
 import {
   base,
   production,
@@ -135,8 +136,10 @@ async function proxy(
     const length = Number(req.headers.get("content-length"));
     if (!length || !Number.isSafeInteger(length))
       return fail("Request size required.", 411);
-    if (length > (files.has(route) ? 26 * 1024 * 1024 : 256 * 1024))
-      return fail("File too large. Choose a file under 25 MB.", 413);
+    if (files.has(route) && length > multipartBytes)
+      return fail(`File too large. Choose a file up to ${uploadMB} MB.`, 413);
+    if (!files.has(route) && length > 256 * 1024)
+      return fail("Request too large. Shorten your text.", 413);
     outgoing.set("content-type", type);
   }
   const accessController = session ? new AbortController() : undefined;

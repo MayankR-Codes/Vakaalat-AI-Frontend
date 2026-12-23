@@ -224,16 +224,11 @@ svg {
   gap: 26px;
 }
 .head-actions .btn {
-  background: var(--ink);
-  border-color: var(--ink);
   min-height: 43px;
   padding: 10px 17px;
   font-size: 0.89rem;
 }
-.head-actions .btn:hover {
-  background: var(--teal);
-  border-color: var(--teal);
-}
+.mobile-header-menu,
 .mobile-menu {
   display: none;
 }
@@ -841,6 +836,89 @@ footer .brand svg {
   }
   .mobile-menu {
     display: inline-flex;
+  }
+  .mobile-header-menu {
+    display: flex;
+    position: relative;
+    z-index: 5;
+  }
+  .menu-lines {
+    position: relative;
+    width: 20px;
+    height: 2px;
+  }
+  .menu-lines::before,
+  .menu-lines::after,
+  .menu-lines span {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    border-radius: 2px;
+    transition: transform 200ms ease, opacity 150ms ease;
+  }
+  .menu-lines::before { transform: translateY(-6px); }
+  .menu-lines::after { transform: translateY(6px); }
+  [aria-expanded="true"] > .menu-lines::before { transform: rotate(45deg); }
+  [aria-expanded="true"] > .menu-lines::after { transform: rotate(-45deg); }
+  [aria-expanded="true"] > .menu-lines span { opacity: 0; }
+  .mobile-links {
+    position: absolute;
+    top: calc(100% + 14px);
+    right: 0;
+    width: min(300px, 100vw - 68px);
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 16px 44px #13243621;
+    transform-origin: top right;
+    white-space: normal;
+    animation: menu-expand 200ms ease-out;
+  }
+  .mobile-links[data-state="closed"] {
+    animation: menu-collapse 150ms ease-in;
+    pointer-events: none;
+  }
+  .mobile-links .sitenav {
+    display: grid;
+    gap: 0;
+  }
+  .mobile-links .sitenav > a,
+  .mobile-links .tools-menu > button,
+  .mobile-links > a:not(.btn) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 9px;
+    font-weight: 500;
+  }
+  .mobile-links :is(a:not(.btn), button):hover {
+    background: var(--soft);
+    color: var(--teal-dark);
+  }
+  .mobile-links > .btn {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .head-row .mobile-links .tools-menu .drop {
+    position: static;
+    width: 100%;
+    transform: none;
+    border: 0;
+    box-shadow: none;
+    font-size: .9rem;
+    padding: 0 0 0 6px;
+  }
+  @keyframes menu-expand {
+    from { opacity: 0; transform: translateY(-6px) scale(.95); }
+  }
+  @keyframes menu-collapse {
+    to { opacity: 0; transform: translateY(-6px) scale(.95); }
   }
   .ctas {
     gap: 8px;

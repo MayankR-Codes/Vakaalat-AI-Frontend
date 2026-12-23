@@ -42,6 +42,13 @@
 .account-summary .btn {
   border-radius: 99px;
 }
+.account-access form {
+  max-width: min(100%, 23rem);
+  overflow-wrap: anywhere;
+}
+.account-access .auth-error {
+  color: #89382a;
+}
 .account-summary p {
   margin-top: 4px;
   font-size: 0.94rem;

@@ -133,6 +133,41 @@ function Drawer({ children }: { children: ReactNode }) {
     </Dialog.Root>
   );
 }
+function MobileHeaderMenu({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 961px)");
+    const close = () => setOpen(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+  return (
+    <div className="mobile-header-menu">
+      <Dialog.Root modal={false} open={open} onOpenChange={setOpen}>
+        <Dialog.Trigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="mobile-menu"
+            aria-label={open ? "Close menu" : "Open navigation"}
+          >
+            <span aria-hidden="true" className="menu-lines"><span /></span>
+          </Button>
+        </Dialog.Trigger>
+        <Dialog.Content
+          className="mobile-links"
+          aria-describedby={undefined}
+          onClick={(event) => {
+            if ((event.target as Element).closest("a")) setOpen(false);
+          }}
+        >
+          <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+          {children}
+        </Dialog.Content>
+      </Dialog.Root>
+    </div>
+  );
+}
 function HeaderMenu({
   account = false,
   children,
@@ -248,7 +283,7 @@ export function PublicHeader() {
       Sign in
     </Link>
   );
-  const workspace = <Link href="/app">Open workspace</Link>;
+  const workspace = <Link href="/app">Workspace</Link>;
   return (
     <header
       className={landing ? "site-header landing-header" : "site-header"}
@@ -261,11 +296,11 @@ export function PublicHeader() {
           {account}
           <Button asChild>{workspace}</Button>
         </div>
-        <Drawer>
+        <MobileHeaderMenu>
           {nav}
           {account}
-          {workspace}
-        </Drawer>
+          <Button asChild>{workspace}</Button>
+        </MobileHeaderMenu>
         {landing && (
           <div className="account-slot" inert={!floating}>
             <HeaderMenu account key={String(floating)}>

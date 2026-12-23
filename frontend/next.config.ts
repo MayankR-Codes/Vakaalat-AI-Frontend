@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  env: {
+    NEXT_PUBLIC_UPLOAD_MB: process.env.VERCEL === "1" ? "4" : "25",
+  },
   devIndicators: false,
   poweredByHeader: false,
   async headers() {
@@ -19,7 +22,7 @@ const config: NextConfig = {
             value:
               "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self' 'unsafe-inline'" +
               (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") +
-              "; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+              "; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com",
           },
         ],
       },

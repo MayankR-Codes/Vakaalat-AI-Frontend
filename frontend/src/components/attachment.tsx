@@ -6,6 +6,7 @@ import { useBlobUrl } from "./controls";
 import { Button } from "./ui/button";
 import { Status, useTask } from "./session";
 import { api, upload, ApiError } from "@/lib/api";
+import { uploadMB, uploadBytes } from "@/lib/upload-limits";
 export const audio = ".m4a,.aac,.wav,.mp3,.ogg,.webm,.flac,.wma";
 const photo = ".jpg,.jpeg,.png,.webp";
 const formats: Record<string, string> = {
@@ -84,7 +85,7 @@ export function useRecorder(
       recorder.ondataavailable = (e) => {
         if (e.data.size) chunks.push(e.data);
         bytes += e.data.size;
-        if (bytes > 24 * 1024 * 1024 && recorder.state === "recording")
+        if (bytes > uploadBytes - 256 * 1024 && recorder.state === "recording")
           recorder.stop();
       };
       recorder.onstop = () => {
@@ -93,7 +94,7 @@ export function useRecorder(
         session.current = null;
         setStream(undefined);
         const type = (chunks[0]?.type || recorder.mimeType).split(";")[0];
-        if (!formats[type] || !bytes || bytes > 25 * 1024 * 1024) {
+        if (!formats[type] || !bytes || bytes > uploadBytes) {
           onError(
             "Couldn’t use this recording. Try a shorter recording or upload audio.",
           );
@@ -186,11 +187,11 @@ export function Attachment({
     if (
       f &&
       (!f.size ||
-        f.size > 25 * 1024 * 1024 ||
+        f.size > uploadBytes ||
         !accept.split(",").some((ext) => f.name.toLowerCase().endsWith(ext)))
     ) {
       task.setError(
-        new ApiError("Choose a supported, non-empty file of 25 MB or less."),
+        new ApiError(`Choose a supported, non-empty file of ${uploadMB} MB or less.`),
       );
       return;
     }
@@ -281,7 +282,7 @@ export function Attachment({
         </div>
       )}
       {showFileHint && !recording && (
-        <small>{accept.replaceAll(",", ", ")} · 25 MB max</small>
+        <small>{accept.replaceAll(",", ", ")} · {uploadMB} MB max</small>
       )}
       {file && !recording && (
         <div className="flow">

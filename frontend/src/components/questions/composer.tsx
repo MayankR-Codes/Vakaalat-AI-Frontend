@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useTask, Status } from "@/components/session";
 import { audio, transcribeAudio, useRecorder } from "@/components/attachment";
 import { Waveform } from "./waveform";
+import { uploadMB, uploadBytes } from "@/lib/upload-limits";
 import "./results.css";
 
 export function useComposerDock(docked: boolean) {
@@ -120,10 +121,10 @@ export function useComposer(
   function chooseAudio(file: File) {
     if (
       !file.size ||
-      file.size > 25 * 1024 * 1024 ||
+      file.size > uploadBytes ||
       !audio.split(",").some((ext) => file.name.toLowerCase().endsWith(ext))
     ) {
-      report("Choose a supported audio file up to 25 MB.");
+      report(`Choose a supported audio file up to ${uploadMB} MB.`);
       return;
     }
     report("");
@@ -401,7 +402,7 @@ export function QuestionForm({
                   size="icon"
                   variant="ghost"
                   aria-label="Upload audio"
-                  title="Upload audio · 25 MB max"
+                  title={`Upload audio · ${uploadMB} MB max`}
                   disabled={busy}
                   onClick={() => uploadInput.current?.click()}
                 >

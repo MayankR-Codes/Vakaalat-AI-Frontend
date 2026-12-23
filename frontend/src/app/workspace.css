@@ -873,6 +873,8 @@ small,
   color: var(--muted);
 }
 .auth-page {
+  background: radial-gradient(ellipse at 78% 65%, #dfede5, transparent 52%),
+    var(--ivory);
   min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
@@ -885,6 +887,10 @@ small,
 .auth-wrap {
   width: min(400px, 100%);
   margin: auto;
+  min-width: 0;
+}
+.auth-library {
+  display: none;
 }
 @media (min-width: 920px) {
   .auth-header {
@@ -895,12 +901,76 @@ small,
   }
   .auth-page {
     grid-template-rows: 1fr;
+    padding-block: 88px 48px;
+  }
+  .auth-wrap {
+    width: min(1040px, 91vw);
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    align-items: center;
+  }
+  .auth-library {
+    position: relative;
+    display: flex;
+    align-items: end;
+    overflow: hidden;
+    width: calc(100% + 40px);
+    min-height: clamp(440px, 72vh, 650px);
+    align-self: stretch;
+    padding: clamp(32px, 4vw, 64px);
+    border-radius: 28px;
+    background: #103631;
+    box-shadow: 0 22px 54px -32px #1324367a;
+  }
+  .auth-library::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #061e20f7, #08242099 31%, transparent 68%),
+      url("/library.webp") center / cover;
+  }
+  .auth-library p {
+    position: relative;
+    font: 400 clamp(54px, 5.4vw, 76px)/1.03 var(--serif);
+    letter-spacing: -.035em;
+    color: var(--white);
+  }
+  .auth-library em {
+    color: #e6d1a7;
+  }
+  .auth-wrap .auth-card {
+    position: relative;
+    padding: clamp(32px, 3vw, 44px);
+    margin-block: 20px;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .auth-library::before {
+    animation: library-reveal 1.4s ease-out both;
+  }
+  .auth-wrap {
+    animation: auth-rise 450ms ease-out both;
+  }
+}
+@keyframes library-reveal {
+  from { transform: scale(1.055); }
+}
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
 .auth-wrap .auth-card {
-  padding: clamp(24px, 3.2vh, 28px);
+  min-width: 0;
+  background: var(--white);
   border-radius: 20px;
-  box-shadow: 0 16px 40px -16px #3027191a, 0 2px 6px #30271906;
+  box-shadow: 0 30px 60px -24px #112e304a, 0 8px 18px -8px #13243629,
+    inset 0 1px 0 white;
+}
+@media (max-width: 919.98px) {
+  .auth-wrap .auth-card { padding: clamp(20px, 5vw, 28px); }
+  .auth-page {
+    background: linear-gradient(var(--ivory) 0%, #f7f4ecd9 33%, #f7f4ec99),
+      url("/library.webp") center / cover;
+  }
 }
 .auth-card h1 {
   font-size: 2rem;

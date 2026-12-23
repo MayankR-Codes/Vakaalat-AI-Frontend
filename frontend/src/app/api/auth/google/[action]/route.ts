@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { base, cookie, options, read, wrap } from "@/lib/web-session";
-import { safeDestination } from "@/lib/utils";
+import { base, cookie, options, read, wrap } from "../../../../../lib/web-session";
+import { safeDestination } from "../../../../../lib/utils";
 
 const flowCookie = cookie + "-google";
 const digest = (value: string) =>
@@ -31,14 +31,24 @@ export async function POST(req: NextRequest, context: Context) {
   const mode = query.get("mode");
   if (mode !== "login" && mode !== "register" && mode !== "link")
     return error("Invalid sign-in request.", 400);
+  const next =
+    mode === "link" ? "/app/account" : safeDestination(query.get("next"));
+  // A native form submission also works before client-side hydration.
+  const navigation = req.headers.get("sec-fetch-mode") === "navigate";
+  function fail(reason: string, message: string, status = 503) {
+    if (!navigation) return error(message, status);
+    const page = mode === "link" ? "/app/account" : "/" + mode;
+    const url = new URL(page, origin);
+    url.searchParams.set("google", reason);
+    if (mode !== "link") url.searchParams.set("next", next);
+    return NextResponse.redirect(url, { status: 303, headers });
+  }
   const session = req.cookies.get(cookie)?.value;
   if (mode === "link" && !read(session))
-    return error("Sign in again to link Google.", 401);
+    return fail("expired", "Sign in again to link Google.", 401);
 
   const verifier = randomBytes(32).toString("base64url");
   const challenge = digest(verifier);
-  const next =
-    mode === "link" ? "/app/account" : safeDestination(query.get("next"));
   try {
     const flow = wrap(
       JSON.stringify({
@@ -59,9 +69,39 @@ export async function POST(req: NextRequest, context: Context) {
       signal: AbortSignal.timeout(90000),
     });
     if (res.status === 429)
-      return error("Too many attempts. Please wait a minute and retry.", 429);
+      return fail(
+        "rate_limited",
+        "Too many attempts. Please wait a minute and retry.",
+        429,
+      );
+    if (res.status === 404 || res.status === 405)
+      return fail(
+        "backend_missing",
+        "Google sign-in is not available on the deployed backend yet.",
+      );
+    if (res.status === 400 || res.status === 403 || res.status === 422) {
+      if (process.env.NODE_ENV === "development") {
+        // Classify FastAPI errors without exposing raw responses or OAuth data.
+        const detail = (await res.json().catch(() => null))?.detail;
+        const fields = Array.isArray(detail)
+          ? detail.flatMap((item) => item?.loc ?? [])
+          : [];
+        const originError = typeof detail === "string" && /\borigin\b/i.test(detail);
+        const hint = originError
+          ? "Check GOOGLE_FRONTEND_ORIGIN against " + origin + "."
+          : fields.includes("challenge") || fields.includes("origin")
+            ? "Check the backend schema for challenge and origin."
+            : "Check the backend logs for POST /api/v1/auth/google/start.";
+        return fail("configuration", "Google sign-in failed (HTTP " + res.status + "). " + hint);
+      }
+      return fail(
+        "configuration",
+        "Google sign-in configuration does not match this website. Contact the administrator.",
+      );
+    }
     if (!res.ok)
-      return error(
+      return fail(
+        "unavailable",
         "Google sign-in is unavailable. Check the backend configuration or use your password.",
       );
     const { url } = await res.json();
@@ -69,12 +109,17 @@ export async function POST(req: NextRequest, context: Context) {
       typeof url !== "string" ||
       new URL(url).origin !== "https://accounts.google.com"
     )
-      return error("Google sign-in is unavailable.");
-    const response = NextResponse.json({ url }, { headers });
+      return fail("unavailable", "Google sign-in is unavailable.");
+    const response = navigation
+      ? NextResponse.redirect(url, { status: 303, headers })
+      : NextResponse.json({ url }, { headers });
     response.cookies.set(flowCookie, flow, { ...options, maxAge: 600 });
     return response;
   } catch {
-    return error("Couldn’t start Google sign-in. Please try again.");
+    return fail(
+      "unavailable",
+      "Couldn't start Google sign-in. Please try again.",
+    );
   }
 }
 

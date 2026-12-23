@@ -5,6 +5,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/noto-sans-devanagari";
 import "./globals.css";
 import { SessionProvider } from "@/components/session";
+import { Analytics } from "@vercel/analytics/next";
 export const metadata: Metadata = {
   title: {
     default: "Vakalat AI | Indian law research and study",
@@ -30,6 +31,7 @@ export default function RootLayout({
           Skip to content
         </a>
         <SessionProvider>{children}</SessionProvider>
+        <Analytics />
       </body>
     </html>
   );

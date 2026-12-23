@@ -8,10 +8,12 @@ export const Feedback = memo(function Feedback({
   grade: g,
   title,
   cited,
+  showModelAnswer = false,
 }: {
   grade: Grade;
   title: string;
   cited?: Cite;
+  showModelAnswer?: boolean;
 }) {
   const render = cited ?? ((text: string) => text);
   const pillars = Object.entries(g.irac_breakdown || {});
@@ -74,14 +76,20 @@ export const Feedback = memo(function Feedback({
           <p>{render(g.improvement_advice)}</p>
         </section>
       )}
-      {g.model_answer && (
-        <details>
-          <summary>
-            Model answer <ChevronDown />
-          </summary>
-          <p>{render(g.model_answer)}</p>
-        </details>
-      )}
+      {g.model_answer &&
+        (showModelAnswer ? (
+          <section>
+            <h3>Model answer</h3>
+            <p>{render(g.model_answer)}</p>
+          </section>
+        ) : (
+          <details>
+            <summary>
+              Model answer <ChevronDown />
+            </summary>
+            <p>{render(g.model_answer)}</p>
+          </details>
+        ))}
       <p className="muted">
         AI practice feedback can contain mistakes. Check section references
         against the Act.

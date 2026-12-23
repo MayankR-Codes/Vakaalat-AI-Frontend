@@ -811,11 +811,26 @@ footer .brand svg {
     justify-content: center;
   }
   .landing-header[data-floating="true"] .head-row {
-    /* Align the centre of the 44px drawer trigger with the pill midpoint. */
-    padding-inline: 10px calc(var(--pill-width) / 2 - 22px);
+    padding-inline: 10px;
+    gap: 0;
   }
-  .landing-header[data-floating="true"] .account-slot {
-    right: 10px;
+  .landing-header[data-floating="true"] .brand span {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: none;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    font-size: min(2rem, 8vw);
+  }
+  .landing-header .account-slot {
+    display: none;
+  }
+  .landing-header[data-floating="true"] .mobile-menu {
+    background: var(--ink);
+    color: var(--white);
+    border-radius: 50%;
   }
   .wrap {
     width: 91%;

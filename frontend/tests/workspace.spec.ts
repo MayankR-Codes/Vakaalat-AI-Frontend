@@ -36,19 +36,17 @@ for (const signedIn of [false, true]) {
   });
 }
 
-test("incident menus support keyboard navigation and preserve the indexed Act value", async ({
+test("incident Act menu supports keyboard navigation and preserves the indexed Act value", async ({
   page,
 }) => {
   await page.route("**/api/v1/offense/identify", (route) =>
     route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
   );
   await page.goto("/app/offense");
-  const lang = page.getByRole("button", { name: /Answer language/ });
+  await expect(
+    page.getByRole("button", { name: /Answer language/ }),
+  ).toHaveCount(0);
   const act = page.getByRole("button", { name: /Filter by Act/ });
-  await lang.press("Enter");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  await expect(lang).toContainText("हिन्दी");
   await act.press("Enter");
   await page.getByRole("combobox").fill("sakshya");
   await expect(page.getByRole("option")).toHaveText("BSA");
@@ -61,7 +59,6 @@ test("incident menus support keyboard navigation and preserve the indexed Act va
   const sent = page.waitForRequest("**/api/v1/offense/identify");
   await page.getByRole("button", { name: "Analyse incident" }).click();
   expect((await sent).postDataJSON()).toMatchObject({
-    language: "hi",
     filter_act: "BNSA",
   });
 });
@@ -226,7 +223,6 @@ test("incident retry, source navigation and independent submissions", async ({
   await input.press("Enter");
   await expect(page.locator(".answer h2")).toHaveText("Theft");
   expect(requests[2]).toEqual({
-    language: "en",
     query: "Another independent draft",
   });
   await expect(panel).toHaveCount(0);

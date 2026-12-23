@@ -1,11 +1,11 @@
 import { memo } from "react";
 import { ShieldAlert } from "lucide-react";
-import { OutputActions } from "@/components/controls";
+import { CopyButton } from "@/components/controls";
 import type { Cite } from "@/components/questions/results";
-import type { Incident, Language } from "@/lib/types";
+import type { Incident } from "@/lib/types";
 // The API has no safety flag. Use the returned assessment, never the user's
 // draft, Act filter, or generic passages from the retrieval index.
-function needsReportingHelp(data: Incident) {
+function needsReportingHelp(data: Partial<Incident>) {
   const assessment = [
     data.primary_offense,
     data.primary_act,
@@ -34,12 +34,10 @@ const yes = (value: boolean | null) =>
 
 export const Analysis = memo(function Analysis({
   data,
-  lang,
-  cited,
+  cited = (value) => value,
 }: {
-  data: Incident;
-  lang: Language;
-  cited: Cite;
+  data: Partial<Incident>;
+  cited?: Cite;
 }) {
   const urgent = needsReportingHelp(data);
   const nextSteps = data.recommended_action && (
@@ -69,14 +67,14 @@ export const Analysis = memo(function Analysis({
     data.recommended_action,
   ].join("\n");
   return (
-    <article className="answer flow" lang={lang === "hi" ? "hi" : "en"}>
+    <article className="answer flow">
       <small>AI interpretation · For legal information and study</small>
       <h2>
         {data.primary_act === "None"
           ? "Outside the scope of this tool"
           : cited(data.primary_offense || "No offense identified")}
       </h2>
-      {data.primary_act !== "None" && (
+      {data.primary_act && data.primary_act !== "None" && (
         <strong className="teal">{cited(data.primary_act)}</strong>
       )}
       {urgent && (
@@ -118,7 +116,7 @@ export const Analysis = memo(function Analysis({
         </section>
       ))}
       {!urgent && nextSteps}
-      <OutputActions text={text} lang={lang} audio={data.audio_url} />
+      <CopyButton text={text} />
       {!data.citation_details?.length && !data.source_citations?.length && (
         <p className="muted">No sources were returned with this answer.</p>
       )}

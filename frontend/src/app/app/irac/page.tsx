@@ -4,19 +4,19 @@ import {
   ArrowUp,
   ChevronDown,
   ImageIcon,
-  Languages,
   Mic,
   PenLine,
   RotateCcw,
 } from "lucide-react";
 import { api, upload } from "@/lib/api";
-import type { Grade, Language } from "@/lib/types";
+import { saveIrac } from "@/lib/answer-history";
+import type { Grade } from "@/lib/types";
 import { Gate, useSession, useTask } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/navigation";
 import { Attachment } from "@/components/attachment";
 import { Feedback } from "@/components/feedback";
-import { languages, useComposerDock } from "@/components/questions/composer";
+import { useComposerDock } from "@/components/questions/composer";
 import { Picker } from "@/components/questions/picker";
 import { Results, type Turn } from "@/components/questions/results";
 import "./irac.css";
@@ -39,18 +39,19 @@ function Title() {
   return (
     <PageTitle
       title="IRAC Answer Coach"
-      desc="Write an answer using Issue, Rule, Application and Conclusion. Get feedback on each part and a score out of 10."
+      desc="Get feedback on Issue, Rule, Application and Conclusion and a score out of 10. Graded answers are saved in this browser."
     />
   );
 }
 
-function Coach() {
+function Coach({ userId }: { userId: number }) {
   const [question, setQuestion] = useState("");
   const [answer, write] = useState("");
-  const [lang, language] = useState<Language>("en");
   const [mode, choose] = useState<Grade["input_mode"]>("text");
   const [file, attach] = useState<File>();
-  const [submission, show] = useState<Turn<Grade> & { answer?: string }>();
+  const [submission, show] = useState<
+    Turn<Grade> & { answer?: string; unsaved?: boolean }
+  >();
   const task = useTask();
   const docked = !!submission;
   const { box, capture } = useComposerDock(docked);
@@ -63,10 +64,9 @@ function Coach() {
 
   function submit() {
     if (!ready || task.busy) return;
-    const fields = { question_text: question.trim(), language: lang };
+    const fields = { question_text: question.trim() };
     const attempt = {
       query: fields.question_text,
-      language: lang,
       answer: typed ? answer.trim() : undefined,
     };
     if (!docked) capture();
@@ -83,6 +83,11 @@ function Coach() {
           : api("tutor/irac-coach-file", upload(file!, fields), s),
       (data) => {
         show({ ...attempt, data });
+        saveIrac(userId, attempt.query, data).catch(() =>
+          show((current) =>
+            current?.data === data ? { ...current, unsaved: true } : current,
+          ),
+        );
         if (typed) write("");
         attach(undefined);
       },
@@ -128,6 +133,12 @@ function Coach() {
           onRetry={submit}
           renderAnswer={(grade, _, cited) => (
             <div className="turn irac-review">
+              {submission.unsaved && (
+                <p role="status">
+                  Couldn’t save this feedback in this browser. Copy it before
+                  leaving.
+                </p>
+              )}
               {submission.answer && (
                 <details>
                   <summary>
@@ -220,15 +231,8 @@ function Coach() {
             </div>
           ) : (
             <div className="incident-toolbar">
-              <fieldset className="incident-options" disabled={!!task.busy}>
-                <Picker
-                  label="Answer language"
-                  options={languages}
-                  value={lang}
-                  onChange={language}
-                  icon={Languages}
-                />
-                {!docked && (
+              {!docked && (
+                <fieldset className="incident-options" disabled={!!task.busy}>
                   <Picker
                     label="Answer format"
                     options={formats}
@@ -239,8 +243,8 @@ function Coach() {
                     }}
                     icon={typed ? PenLine : mode === "audio" ? Mic : ImageIcon}
                   />
-                )}
-              </fieldset>
+                </fieldset>
+              )}
               <div className="incident-actions">
                 <Button
                   type="submit"
@@ -284,7 +288,9 @@ export default function Page() {
     <>
       {!profile?.access && <Title />}
       <Gate signedOutMessage="Sign in with an account that has study access to get IRAC feedback.">
-        <Coach />
+        {profile?.user && (
+          <Coach key={profile.user.id} userId={profile.user.id} />
+        )}
       </Gate>
     </>
   );

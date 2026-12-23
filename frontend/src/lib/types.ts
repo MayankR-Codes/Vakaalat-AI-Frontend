@@ -1,9 +1,9 @@
-export type Language = "en" | "hi" | "hinglish";
 export type User = {
   id: number;
   email: string;
   full_name: string;
   is_active: boolean;
+  google_linked?: boolean;
   is_subscribed: boolean;
   subscription_plan: string | null;
   subscription_expires_at: string | null;

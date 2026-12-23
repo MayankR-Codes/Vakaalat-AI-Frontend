@@ -30,28 +30,21 @@ export default function Home() {
       </div>
       <section className="recent flow">
         <div className="between">
-          <h2>Recent attempts</h2>
-          {profile?.access && (
-            <Link className="inline-link" href="/app/quiz/history">
+          <h2>Recent activity</h2>
+          {profile?.user && (
+            <Link className="inline-link" href="/app/history">
               View all
             </Link>
           )}
         </div>
-        {profile?.access ? (
-          <History recent />
+        {profile?.user ? (
+          <History view="recent" />
         ) : (
           <p>
-            {profile?.user ? (
-              <Link href="/app/account" className="inline-link">
-                Check study access
-              </Link>
-            ) : (
-              <Link className="inline-link" href="/login?next=/app">
-                Sign in
-              </Link>
-            )}{" "}
-            to see your quiz history. Incident analysis and Law Mapper are
-            public.
+            <Link href="/login?next=/app/history" className="inline-link">
+              Sign in
+            </Link>{" "}
+            to see your history.
           </p>
         )}
       </section>

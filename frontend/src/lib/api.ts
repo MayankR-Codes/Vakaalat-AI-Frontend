@@ -12,15 +12,20 @@ export async function api<T extends keyof Responses>(
   body?: object,
   signal?: AbortSignal,
 ): Promise<Responses[T]> {
-  const map = path === "offense/law-map";
+  const query =
+    path === "offense/law-map" ||
+    path === "offense/history" ||
+    path === "tutor/history";
   const form = body instanceof FormData;
-  const post = !!body && !map;
+  const post = !!body && !query;
   let response;
   try {
     response = await fetch(
       "/api/v1/" +
         path +
-        (map ? "?" + new URLSearchParams(body as Record<string, string>) : ""),
+        (query && body
+          ? "?" + new URLSearchParams(body as Record<string, string>)
+          : ""),
       {
         method: post ? "POST" : "GET",
         headers:

@@ -53,11 +53,15 @@ test("fixture · access and responsive layouts with text zoom", async ({
     r.fulfill({
       json: {
         access: true,
-        user: { email: "sample@example.org", full_name: "Fixture Student" },
+        user: {
+          id: 1,
+          email: "sample@example.org",
+          full_name: "Fixture Student",
+        },
       },
     }),
   );
-  await p.route("**/api/v1/tutor/quiz/history", (r) => r.fulfill({ json: [] }));
+  await p.route("**/api/v1/**/history", (r) => r.fulfill({ json: [] }));
   for (const path of [
     "/app",
     "/app/offense",
@@ -66,7 +70,7 @@ test("fixture · access and responsive layouts with text zoom", async ({
     "/app/account",
     "/app/quiz",
     "/app/irac",
-    "/app/quiz/history",
+    "/app/history",
     "/about",
     "/privacy",
     "/register",
@@ -76,6 +80,9 @@ test("fixture · access and responsive layouts with text zoom", async ({
     await p.goto(path);
     await expect(p.locator("main h1")).toBeVisible();
     await p.waitForLoadState("networkidle");
+    await expect(
+      p.getByRole("button", { name: /Answer language/ }),
+    ).toHaveCount(0);
     for (const w of [1280, 360]) {
       await p.setViewportSize({ width: w, height: 800 });
       await p.evaluate((width) => {
@@ -222,7 +229,8 @@ test("fixture · recording appends to the current draft and releases the microph
   await p.getByRole("button", { name: "Dictate question" }).click();
   await expect(p.getByRole("timer")).toContainText("0:01");
   await p.getByRole("button", { name: "Stop" }).click();
-  await expect(p.getByLabel("Recording preview")).toBeVisible();
+  await expect(p.locator(".tutor-audio")).toContainText("KB");
+  await expect(p.locator("audio")).toHaveCount(0);
   expect(requests).toBe(1);
   await p.getByRole("button", { name: "Transcribe to editable text" }).click();
   await expect(question).toHaveValue("Explain मेरा बैग चोरी हो गया।");

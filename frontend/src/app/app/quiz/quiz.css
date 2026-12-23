@@ -21,6 +21,7 @@
   border-color: var(--teal);
 }
 .quiz-setup .quiz-generate {
+  margin-left: auto;
   min-height: 44px;
   padding: 10px 18px;
 }

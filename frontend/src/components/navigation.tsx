@@ -383,7 +383,7 @@ export function Workspace({
       {[
         { title: "Workspace", href: "/app", icon: LayoutGrid },
         ...tools,
-        { title: "Quiz history", href: "/app/quiz/history", icon: History },
+        { title: "History", href: "/app/history", icon: History },
         ...(profile?.user
           ? [{ title: "Account", href: "/app/account", icon: UserRound }]
           : []),

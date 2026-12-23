@@ -82,14 +82,12 @@ test("register, access, activation, tutor, sources, modes, sign out and login", 
   await expect(p.locator(".turn").last().locator("li").first()).toBeVisible(
     slow,
   );
-  await p.getByRole("button", { name: /Answer language/ }).click();
-  await p.getByRole("option", { name: "हिन्दी" }).click();
   await q.fill("What is snatching under BNS 304?");
   await p.getByRole("button", { name: /Study mode/ }).click();
   await p.getByRole("option", { name: "Summary" }).click();
   await button(p, "Ask Tutor").click();
   await expect(p.locator(".turn").last()).toContainText(
-    /[\u0900-\u097f]/,
+    "Law Tutor · Summary",
     slow,
   );
   await q.fill("How do I make pancakes for breakfast?");
@@ -98,13 +96,16 @@ test("register, access, activation, tutor, sources, modes, sign out and login", 
   await p.locator(".sidenav").getByText("Account").click();
   await button(p, "Sign out").click();
   await expect(p).toHaveURL(/\/$/);
-  await p.goto("/login?next=/app/quiz/history");
+  await p.goto("/login?next=/app/history");
   await p.getByLabel("Email", { exact: true }).fill(user.email);
   await p.getByLabel("Password", { exact: true }).fill(user.password);
   await button(p, "Sign in").click();
-  await expect(p.getByText("No attempts yet")).toBeVisible();
+  await p.getByRole("button", { name: "Law Tutor", exact: true }).click();
+  await expect(p.locator(".history")).toContainText(
+    "What is snatching under BNS 304?",
+  );
 });
-test("incident, playback, microphone fallback and transcript review", async ({
+test("incident, microphone fallback and transcript review", async ({
   page: p,
 }, info) => {
   await p.goto("/app/offense");
@@ -117,18 +118,7 @@ test("incident, playback, microphone fallback and transcript review", async ({
   await viewSources.click();
   await expect(p.locator(".incident-sources")).toBeVisible();
   await button(p, "Close source panel").click();
-  await button(p, "Listen").click();
-  await expect(p.locator(".answer audio")).toBeVisible(slow);
-  await expect
-    .poll(() =>
-      p
-        .locator(".answer audio")
-        .evaluate((el: HTMLAudioElement) => el.readyState),
-    )
-    .toBeGreaterThan(1);
-  await p
-    .locator(".answer audio")
-    .evaluate((el: HTMLAudioElement) => el.pause());
+  await expect(p.locator(".answer audio")).toHaveCount(0);
   await p.context().clearPermissions();
   await button(p, "Record audio").click();
   await expect(
@@ -185,7 +175,7 @@ test("single file, typed quiz, partial denominator and history", async ({
   await button(p, "Submit for grading").click();
   await expect(p.locator(".score").first()).toContainText("/ 20", slow);
   await p.getByText("Model answer", { exact: true }).first().click();
-  await p.goto("/app/quiz/history");
+  await p.goto("/app/history");
   await expect(p.locator(".history")).toContainText("/ 10");
   await expect(p.locator(".history")).toContainText("/ 20");
   await p.screenshot({ path: info.outputPath("history.png") });
@@ -226,20 +216,13 @@ test("IRAC typed and image", async ({ page: p }, info) => {
   await expect(p.locator(".rubric")).toHaveCount(4);
 });
 
-test("complete 50 mark attempt, topic transfer and Hinglish", async ({
-  page: p,
-}) => {
+test("complete 50 mark attempt and topic transfer", async ({ page: p }) => {
   test.setTimeout(300000);
   await account(p);
   await p.goto("/app/tutor");
-  await p.getByRole("button", { name: /Answer language/ }).click();
-  await p.getByRole("option", { name: "Hinglish" }).click();
   await p.getByLabel("Ask Law Tutor").fill("Explain BNS Section 304 /summary");
   await button(p, "Ask Tutor").click();
-  await expect(p.locator(".turn .answer p").last()).toContainText(
-    /\b(hai|ke|ka|ki|mein|ko|se)\b/i,
-    slow,
-  );
+  await expect(p.locator(".turn")).toContainText("Law Tutor · Summary", slow);
   await p.getByText("Practice this topic").click();
   await expect(p.getByLabel("Quiz topic")).toHaveValue(
     "Explain BNS Section 304",

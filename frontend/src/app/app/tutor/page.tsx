@@ -1,13 +1,13 @@
 "use client";
-import { memo, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, GraduationCap } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { api } from "@/lib/api";
 import { sampleQuestions } from "@/lib/sample-questions";
 import { modes, type Explanation, type Mode } from "@/lib/types";
 import { Gate, useSession } from "@/components/session";
 import { PageTitle } from "@/components/navigation";
-import { OutputActions } from "@/components/controls";
+import { ExplanationBody } from "@/components/questions/explanation";
 import { useComposer, QuestionForm } from "@/components/questions/composer";
 import { Picker } from "@/components/questions/picker";
 import { Results, type Turn, type Cite } from "@/components/questions/results";
@@ -30,108 +30,6 @@ function parse(text: string, mode: Mode) {
   return { question, mode, query: question + " \\" + mode };
 }
 
-// Reuse the explanation while the study controls react to composer changes.
-const ExplanationBody = memo(function ExplanationBody({
-  data: a,
-  lang,
-  cited,
-}: {
-  data: Explanation;
-  lang: Turn<Explanation>["language"];
-  cited: Cite;
-}) {
-  const out = a.mode === "out_of_scope";
-  const text = [
-    a.topic,
-    a.act_name,
-    a.new_law_section,
-    a.old_law_equivalent,
-    a.summary,
-    a.full_explanation,
-    ...(a.points || []),
-    ...(a.keywords || []),
-    ...(a.official_quotes || []),
-    a.punishment_and_bail,
-    a.real_world_example,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  return (
-    <>
-      <span className="row teal">
-        <BookOpen />
-        Law Tutor ·{" "}
-        {a.mode === "out_of_scope" ? "Outside scope" : modes[a.mode]}
-      </span>
-      <h2>{cited(a.topic)}</h2>
-      {!out && (
-        <p className="muted">
-          {[a.act_name, a.new_law_section, a.old_law_equivalent]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      )}
-      {a.full_explanation && <p>{cited(a.full_explanation)}</p>}
-      {a.summary && <p>{cited(a.summary)}</p>}
-      {!!a.points?.length && (
-        <ul>
-          {a.points.map((p, i) => (
-            <li key={i}>{cited(p)}</li>
-          ))}
-        </ul>
-      )}
-      {!!a.keywords?.length && (
-        <section>
-          <h3>Keywords</h3>
-          <ul>
-            {a.keywords.map((p, i) => (
-              <li key={i}>{cited(p)}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {!!a.official_quotes?.length && (
-        <section>
-          <h3>Act quotes</h3>
-          {a.official_quotes.map((q, i) => (
-            <blockquote key={i}>{cited(q)}</blockquote>
-          ))}
-        </section>
-      )}
-      {a.punishment_and_bail && (
-        <section>
-          <h3>Punishment and bail</h3>
-          <p>{cited(a.punishment_and_bail)}</p>
-        </section>
-      )}
-      {a.real_world_example && (
-        <section>
-          <h3>Example</h3>
-          <p>{cited(a.real_world_example)}</p>
-        </section>
-      )}
-      {!a.summary &&
-        !a.full_explanation &&
-        !a.points?.length &&
-        !a.official_quotes?.length &&
-        !a.punishment_and_bail &&
-        !a.real_world_example && (
-          <p>No explanation was returned in this mode. Try a different mode.</p>
-        )}
-      {!out && (
-        <>
-          <OutputActions text={text} lang={lang} audio={a.audio_url} />
-          {!a.source_citations?.length && !a.citation_details?.length && (
-            <small className="muted">
-              No sources were returned with this answer.
-            </small>
-          )}
-        </>
-      )}
-    </>
-  );
-});
-
 function Message({
   turn,
   cited,
@@ -144,12 +42,12 @@ function Message({
   disabled: boolean;
 }) {
   const { prefill } = useSession();
-  const { query: question, language: lang, data: a } = turn;
+  const { query: question, data: a } = turn;
   const out = a.mode === "out_of_scope";
   return (
     <div className="turn">
-      <article className="flow answer" lang={lang === "hi" ? "hi" : "en"}>
-        <ExplanationBody data={a} lang={lang} cited={cited} />
+      <article className="flow answer">
+        <ExplanationBody data={a} cited={cited} />
         <div className="row">
           {out ? (
             <button
@@ -209,23 +107,13 @@ function Chat() {
     [thread, pending],
   );
   const docked = !!pending || thread.length > 0;
-  const {
-    q,
-    lang,
-    busy,
-    analysis,
-    form,
-    recording,
-    begin,
-    restore,
-    reset,
-    edit,
-  } = useComposer(docked, { initial: draft("/app/tutor"), reviewAudio: true });
+  const { q, busy, analysis, form, recording, begin, restore, reset, edit } =
+    useComposer(docked, { initial: draft("/app/tutor"), reviewAudio: true });
   const parsed = parse(q, mode);
 
   function send(request: Request) {
     if (busy) return;
-    const { query, language, mode, original, repeat } = request;
+    const { query, mode, original, repeat } = request;
     const tagged = parse(query, mode).query;
     if (tagged.length > 1000 || query.length < 3) {
       edit(query);
@@ -240,7 +128,7 @@ function Chat() {
         try {
           return await api(
             "tutor/explain",
-            { query: tagged, include_audio: false, language },
+            { query: tagged, include_audio: false },
             signal,
           );
         } catch (error) {
@@ -249,7 +137,7 @@ function Chat() {
         }
       },
       (data) => {
-        setThread((previous) => [...previous, { query, language, data }]);
+        setThread((previous) => [...previous, { query, data }]);
         setPending(undefined);
         if (!repeat) prefill("/app/tutor", "");
         select(mode);
@@ -292,7 +180,6 @@ function Chat() {
               change={(next) =>
                 send({
                   query: turn.query,
-                  language: lang,
                   mode: next,
                   original: turn.query,
                   repeat: true,
@@ -330,7 +217,6 @@ function Chat() {
           send({
             query: parsed.question,
             mode: parsed.mode,
-            language: lang,
             original: q,
             repeat: false,
           })

@@ -27,6 +27,30 @@ The web route handler forwards allowlisted requests to `VAKALAT_API_BASE_URL` un
 
 For deployment, set `WEB_ORIGIN` to the site’s HTTPS origin and set `VAKALAT_API_BASE_URL` to the backend address reachable from Next.js. Use a fresh session key and leave `ENABLE_LOCAL_ACTIVATION=false`.
 
+## Google sign-in through Render
+
+Create a Web application client in Google Auth Platform. Register this exact
+authorized redirect URI for the Render deployment.
+
+```text
+https://vakalat-backend.onrender.com/api/v1/auth/google/callback
+```
+
+Configure the backend service on Render with `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (the URL above) and
+`GOOGLE_FRONTEND_ORIGIN=http://localhost:3000` for local development.
+The frontend uses its existing `WEB_SESSION_KEY`, `WEB_ORIGIN` and
+`VAKALAT_API_BASE_URL`. The backend origin setting for the frontend must
+match `WEB_ORIGIN` exactly. Use the HTTPS website origin on both sides in
+production. Use separate deployments for simultaneous local and production
+origins. No Google secret belongs in the Next.js environment.
+
+After deploying the backend, select Continue with Google from Sign in or
+Create account. Existing password users sign in normally and choose Link
+Google in Account using the same email. Google redirects to FastAPI, which
+returns a single-use code to `/api/auth/google/finish` on the website.
+Next.js redeems it server-side and sets the usual HttpOnly session cookie.
+
 ## Checks
 
 From `frontend/`, run `npm run lint`, `npm run typecheck`, and `npm run build`. Run `npm test -- landing` with Next.js running and Chrome installed to test the landing page without the API. The full browser suite requires a compatible backend. Tests marked live also require `LIVE_AI=1`, a disposable test account environment, and a backend that explicitly supports local test activation.

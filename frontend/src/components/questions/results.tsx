@@ -21,7 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Excerpt, sources } from "@/components/evidence";
 import { Status, type useTask } from "@/components/session";
-import type { Evidence, Language, Source } from "@/lib/types";
+import type { Evidence, Source } from "@/lib/types";
 
 export type Cite = (text: string) => ReactNode;
 function citationRenderer(
@@ -54,7 +54,6 @@ function citationRenderer(
 
 export type Turn<T extends Evidence> = {
   query: string;
-  language: Language;
   data?: T;
 };
 type Selection = {

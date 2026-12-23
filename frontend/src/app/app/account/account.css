@@ -39,100 +39,12 @@
   flex: 1;
   min-width: 140px;
 }
-.account-summary .btn,
-.search-filters button {
+.account-summary .btn {
   border-radius: 99px;
 }
 .account-summary p {
   margin-top: 4px;
   font-size: 0.94rem;
-}
-.account-searches {
-  margin-top: 32px;
-}
-.account-searches > .between {
-  gap: 16px;
-  margin-bottom: 18px;
-  flex-wrap: wrap;
-}
-.search-filters {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.search-filters button {
-  font-size: 0.87rem;
-  padding: 8px 14px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.search-filters button:hover,
-.search-filters button[aria-pressed="true"] {
-  color: var(--teal-dark);
-  background: var(--soft);
-}
-.search-record {
-  border-top: 1px solid var(--line);
-  border-bottom: 0;
-}
-.search-record:last-of-type {
-  border-bottom: 1px solid var(--line);
-}
-.search-record summary {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 20px;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 4px;
-}
-.search-record summary::-webkit-details-marker {
-  display: none;
-}
-.search-record summary svg,
-.search-record summary:hover,
-.search-empty svg {
-  color: var(--teal);
-}
-.search-record summary svg:last-child {
-  width: 18px;
-}
-.search-record summary svg:first-child {
-  transform: none;
-}
-.search-record[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.search-record summary span span {
-  display: block;
-  margin-top: 4px;
-  font-weight: 500;
-  white-space: pre-line;
-}
-.search-record:not([open]) summary span span {
-  white-space: nowrap;
-  overflow: clip;
-  text-overflow: ellipsis;
-}
-.search-record > div {
-  margin: 0 0 18px 44px;
-}
-.search-record > div p {
-  padding-bottom: 0;
-  white-space: pre-line;
-  margin-bottom: 8px;
-}
-.search-record .btn {
-  padding-left: 0;
-  color: var(--teal);
-}
-.search-empty {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--white);
-  border-radius: 16px;
-  padding: 22px;
-  border: 1px solid var(--line);
 }
 @media (max-width: 640px) {
   .account-identity,
@@ -153,18 +65,5 @@
   }
   .account-access > div {
     flex-basis: 100%;
-  }
-  .account-searches > .between {
-    gap: 10px;
-  }
-  .search-filters button {
-    padding: 9px 10px;
-  }
-  .search-record summary {
-    gap: 10px;
-    padding-inline: 0;
-  }
-  .search-record > div {
-    margin-left: 0;
   }
 }

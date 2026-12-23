@@ -171,7 +171,7 @@ export function Attachment({
   const input = useRef<HTMLInputElement>(null);
   const [info, report] = useState("");
   const task = useTask();
-  const url = useBlobUrl(file);
+  const url = useBlobUrl(isAudio ? undefined : file);
   const {
     stream: recording,
     pending,
@@ -208,11 +208,7 @@ export function Attachment({
         (s) => transcribeAudio(file, s),
         (r) => {
           onText?.(r.text);
-          report(
-            "Detected language — " +
-              r.detected_language +
-              ". Review the editable text before sending.",
-          );
+          report("Review the editable text before sending.");
         },
       );
   }
@@ -292,19 +288,16 @@ export function Attachment({
           <p>
             {file.name} · {Math.ceil(file.size / 1024)} KB
           </p>
-          {url &&
-            (isAudio ? (
-              <audio controls src={url} aria-label="Recording preview" />
-            ) : (
-              <Image
-                unoptimized
-                src={url}
-                width={340}
-                height={260}
-                alt="Answer preview"
-                className="preview"
-              />
-            ))}
+          {url && !isAudio && (
+            <Image
+              unoptimized
+              src={url}
+              width={340}
+              height={260}
+              alt="Answer preview"
+              className="preview"
+            />
+          )}
           {isAudio && onText && (
             <Button variant="outline" disabled={busy} onClick={transcribe}>
               Transcribe to editable text

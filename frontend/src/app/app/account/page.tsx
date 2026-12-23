@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Gate, useSession, Status, useTask } from "@/components/session";
 import { PageTitle } from "@/components/navigation";
 import { api } from "@/lib/api";
-import { RecentSearches } from "./recent-searches";
+import { GoogleButton } from "@/components/google-button";
+import { History } from "@/components/history";
 import "./account.css";
 import { Button } from "@/components/ui/button";
 function Profile() {
@@ -52,6 +53,23 @@ function Profile() {
             <LogOut />
             Sign out
           </Button>
+        </div>
+        <div className="account-access">
+          <div>
+            <h3>Google sign-in</h3>
+            <p>
+              {user.google_linked
+                ? "Google account linked."
+                : "Link the Google account that uses your Vakalat email."}
+            </p>
+          </div>
+          {!user.google_linked && (
+            <GoogleButton
+              mode="link"
+              next="/app/account"
+              disabled={!!task.busy}
+            />
+          )}
         </div>
         <div className="account-access">
           <div>
@@ -122,7 +140,7 @@ function Profile() {
         )}
         <Status task={task} />
       </section>
-      <RecentSearches key={user.id} />
+      <History view="searches" />
     </div>
   );
 }

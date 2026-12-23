@@ -8,27 +8,26 @@ import {
   ChevronDown,
   ClipboardList,
   History,
-  Languages,
   Paperclip,
   Pencil,
   RotateCcw,
 } from "lucide-react";
 import { api, upload } from "@/lib/api";
-import type { Grade, Language, Quiz, Results } from "@/lib/types";
+import { saveQuizAnswers } from "@/lib/answer-history";
+import type { Grade, Quiz, Results } from "@/lib/types";
 import { PageTitle } from "@/components/navigation";
 import { Gate, Status, useTask, useSession } from "@/components/session";
-import { Picker } from "@/components/questions/picker";
 import "./quiz.css";
 import { Button } from "@/components/ui/button";
 import { Attachment } from "@/components/attachment";
 import { Feedback } from "@/components/feedback";
 
-function QuizHistoryLink() {
+function HistoryLink() {
   return (
     <Button asChild variant="outline" size="sm" className="quiz-history">
-      <Link href="/app/quiz/history">
+      <Link href="/app/history">
         <History />
-        Quiz history
+        History
       </Link>
     </Button>
   );
@@ -40,7 +39,7 @@ function StudioTitle() {
       title="Quiz Studio"
       desc="Practise five exam questions on an Act, topic or section."
     >
-      <QuizHistoryLink />
+      <HistoryLink />
     </PageTitle>
   );
 }
@@ -51,6 +50,20 @@ function scrollToQuizTop() {
 }
 
 function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
+  const { profile } = useSession();
+  const [saveFailed, setSaveFailed] = useState(false);
+  function remember(grades: Grade[], attemptId?: number) {
+    if (!profile?.user) return;
+    saveQuizAnswers(profile.user.id, quiz, grades, attemptId).catch(() =>
+      setSaveFailed(true),
+    );
+  }
+  const warning = saveFailed && (
+    <p role="status" className="notice">
+      Couldn’t save the full answers in this browser. Copy the feedback before
+      leaving.
+    </p>
+  );
   const [index, go] = useState(0),
     [answers, set] = useState<Record<number, string>>({});
   const [files, attach] = useState<Record<number, File | undefined>>({});
@@ -92,6 +105,7 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
           s,
         ),
       (r) => {
+        remember(r.results, r.attempt_id);
         finish(r);
         scrollToQuizTop();
       },
@@ -109,6 +123,7 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
           s,
         ),
       (g) => {
+        remember([g]);
         save({ ...single, [n]: g });
         attach({ ...files, [n]: undefined });
       },
@@ -118,6 +133,7 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
   if (results)
     return (
       <div className="quiz-results">
+        {warning}
         <div className="paper quiz-score">
           <div
             className="quiz-ring"
@@ -167,6 +183,7 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
     );
   return (
     <section className="quiz-practice">
+      {warning}
       {!review && (
         <>
           <div className="quiz-topic">
@@ -376,7 +393,6 @@ function Practice({ quiz, restart }: { quiz: Quiz; restart: () => void }) {
 function Studio() {
   const { draft, prefill } = useSession();
   const [topic, set] = useState(() => draft("/app/quiz")),
-    [lang, language] = useState<Language>("en"),
     [quiz, show] = useState<Quiz>();
   const task = useTask();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -387,7 +403,7 @@ function Studio() {
           <h1>
             <ClipboardList size={18} /> Quiz Studio
           </h1>
-          <QuizHistoryLink />
+          <HistoryLink />
         </header>
         <Practice
           quiz={quiz}
@@ -407,12 +423,7 @@ function Studio() {
           e.preventDefault();
           task.run(
             "Preparing your questions",
-            (s) =>
-              api(
-                "tutor/quiz/generate",
-                { topic: topic.trim(), language: lang },
-                s,
-              ),
+            (s) => api("tutor/quiz/generate", { topic: topic.trim() }, s),
             (r) => {
               if (!r.questions.length)
                 throw Error(
@@ -452,13 +463,6 @@ function Studio() {
             }}
           />
           <div className="incident-toolbar">
-            <Picker<Language>
-              label="Answer language"
-              options={{ en: "English", hi: "हिन्दी", hinglish: "Hinglish" }}
-              value={lang}
-              onChange={language}
-              icon={Languages}
-            />
             <Button
               className="quiz-generate"
               type="submit"
@@ -489,8 +493,8 @@ function Studio() {
           )}
         </div>
         <p className="muted quiz-note">
-          Your topic, generated questions and graded answers will be saved to
-          your account.
+          Your account saves quiz scores. This browser also saves graded answers
+          and feedback for History.
         </p>
       </form>
     </>

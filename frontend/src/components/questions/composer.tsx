@@ -1,23 +1,11 @@
 "use client";
 import { useLayoutEffect, useState, useRef, type ReactNode } from "react";
-import {
-  ArrowUp,
-  Languages,
-  LoaderCircle,
-  Mic,
-  Paperclip,
-  Square,
-  X,
-} from "lucide-react";
-import { useBlobUrl } from "@/components/controls";
-import type { Language } from "@/lib/types";
+import { ArrowUp, LoaderCircle, Mic, Paperclip, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTask, Status } from "@/components/session";
 import { audio, transcribeAudio, useRecorder } from "@/components/attachment";
 import { Waveform } from "./waveform";
-import { Picker } from "./picker";
 import "./results.css";
-export const languages = { en: "English", hi: "हिन्दी", hinglish: "Hinglish" };
 
 export function useComposerDock(docked: boolean) {
   const box = useRef<HTMLDivElement>(null);
@@ -101,7 +89,6 @@ export function useComposer(
   }: { initial?: string; reviewAudio?: boolean } = {},
 ) {
   const [q, set] = useState(initial);
-  const [lang, language] = useState<Language>("en");
   const analysis = useTask();
   const { box, capture } = useComposerDock(docked);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -219,7 +206,6 @@ export function useComposer(
 
   return {
     q,
-    lang,
     busy,
     recording,
     analysis,
@@ -230,8 +216,6 @@ export function useComposer(
     form: {
       docked,
       q,
-      lang,
-      language,
       edit,
       analysis,
       task,
@@ -290,8 +274,6 @@ export function QuestionForm({
   const {
     docked,
     q,
-    lang,
-    language,
     edit,
     analysis,
     task,
@@ -315,7 +297,6 @@ export function QuestionForm({
     reviewAudio,
     chooseAudio,
   } = form;
-  const preview = useBlobUrl(reviewAudio ? retry : undefined);
   const composing = useRef(false);
   const touch = useRef(false);
   const uploadInput = useRef<HTMLInputElement>(null);
@@ -407,22 +388,13 @@ export function QuestionForm({
             </div>
             <small className="voice-note">
               {reviewAudio
-                ? "Stop to preview your recording before transcription."
+                ? "Stop to finish recording. You can then transcribe or remove it."
                 : "Stop sends only the audio for transcription. Review the text before sending it."}
             </small>
           </>
         ) : (
           <div className="incident-toolbar">
-            <div className="incident-options">
-              <Picker
-                label="Answer language"
-                options={languages}
-                value={lang}
-                onChange={language}
-                icon={Languages}
-              />
-              {children}
-            </div>
+            <div className="incident-options">{children}</div>
             <div className="incident-actions">
               {reviewAudio && (
                 <Button
@@ -499,9 +471,9 @@ export function QuestionForm({
         />
         {reviewAudio && retry && !busy && (
           <div className="row tutor-audio">
-            {preview && (
-              <audio controls src={preview} aria-label="Recording preview" />
-            )}
+            <span>
+              {retry.name} · {Math.ceil(retry.size / 1024)} KB
+            </span>
             <Button
               size="sm"
               variant="outline"

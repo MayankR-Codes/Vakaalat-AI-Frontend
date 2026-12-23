@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { GoogleButton } from "./google-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -185,7 +185,6 @@ export function Auth({ register, next }: { register: boolean; next: string }) {
   }
   const task = useTask();
   const [errors, setErrors] = useState<Errors>({});
-  const [googleUnavailable, setGoogleUnavailable] = useState(false);
   const label = register ? "Create account" : "Sign in";
   const busy = !!task.busy;
   const fieldErrors = task.error ? fieldErrorsFor(task.error) : errors;
@@ -198,31 +197,11 @@ export function Auth({ register, next }: { register: boolean; next: string }) {
         <div className="paper auth-card" ref={cardRef}>
           <div>
             <h1>{register ? "Create your account" : "Welcome back"}</h1>
-            <Button
-              variant="outline"
-              className="google-button"
+            <GoogleButton
+              mode={register ? "register" : "login"}
+              next={next}
               disabled={busy}
-              aria-describedby={googleUnavailable ? "google-status" : undefined}
-              onClick={() => {
-                task.setError(undefined);
-                setGoogleUnavailable(true);
-              }}
-            >
-              <Image
-                src="/google-g.png"
-                alt=""
-                width={20}
-                height={20}
-                unoptimized
-              />
-              Continue with Google
-            </Button>
-            {googleUnavailable && (
-              <p className="auth-error" role="status" id="google-status">
-                Google sign-in isn’t available yet. Please use email and
-                password.
-              </p>
-            )}
+            />
             <div className="auth-divider">or</div>
             <form
               ref={formRef}
@@ -231,14 +210,12 @@ export function Auth({ register, next }: { register: boolean; next: string }) {
               aria-busy={busy}
               onChange={(e) => {
                 if (task.error) task.setError(undefined);
-                if (googleUnavailable) setGoogleUnavailable(false);
                 if (Object.keys(errors).length)
                   setErrors(validate(e.currentTarget, register));
               }}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (busy) return;
-                setGoogleUnavailable(false);
                 task.setError(undefined);
                 const form = e.currentTarget;
                 const issues = validate(form, register);

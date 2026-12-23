@@ -7,7 +7,7 @@ import { PageTitle } from "@/components/navigation";
 import { useComposer, QuestionForm } from "@/components/questions/composer";
 import { Results, type Turn } from "@/components/questions/results";
 import { Picker } from "@/components/questions/picker";
-import { Analysis } from "./results";
+import { Analysis } from "@/components/questions/analysis";
 const examples = {
   "Bag theft":
     "Someone grabbed my handbag while I was waiting at a bus stop and ran away.",
@@ -53,7 +53,7 @@ type Submission = Turn<Incident> & { filter_act?: string };
 export default function Offense() {
   const [act, choose] = useState("");
   const [submission, setSubmission] = useState<Submission>();
-  const { q, lang, busy, recording, analysis, begin, reset, restore, form } =
+  const { q, busy, recording, analysis, begin, reset, restore, form } =
     useComposer(!!submission);
 
   function clear(draft = "") {
@@ -90,8 +90,8 @@ export default function Offense() {
           onRetry={() => analyse(submission)}
           onCancel={() => clear(q || submission.query)}
           onNew={() => clear()}
-          renderAnswer={(data, turn, cited) => (
-            <Analysis data={data} lang={turn.language} cited={cited} />
+          renderAnswer={(data, _, cited) => (
+            <Analysis data={data} cited={cited} />
           )}
         />
       ) : (
@@ -124,7 +124,6 @@ export default function Offense() {
         onSubmit={() =>
           analyse({
             query: q.trim(),
-            language: lang,
             ...(act ? { filter_act: act } : {}),
           })
         }

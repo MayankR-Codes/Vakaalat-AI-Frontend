@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-
-const base =
-  (process.env.VAKALAT_API_BASE_URL || "http://127.0.0.1:8000").replace(
-    /\/$/,
-    "",
-  ) + "/api/v1/";
-const production = process.env.NODE_ENV === "production";
-const cookie = production ? "__Host-vakalat" : "vakalat";
-const options = {
-  httpOnly: true,
-  secure: production,
-  sameSite: "lax" as const,
-  path: "/",
-};
+import {
+  base,
+  production,
+  cookie,
+  options,
+  secret,
+  wrap,
+  read,
+} from "@/lib/web-session";
 const getRoutes = new Set([
   "auth/session",
   "auth/me",
@@ -50,29 +44,6 @@ const headers = {
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers });
 const fail = (detail: string, status: number) => json({ detail }, status);
-function secret() {
-  const key = process.env.WEB_SESSION_KEY;
-  if (!key || !/^[a-f0-9]{64}$/i.test(key))
-    throw Error("Configure WEB_SESSION_KEY");
-  return Buffer.from(key, "hex");
-}
-function wrap(token: string) {
-  const iv = randomBytes(12),
-    cipher = createCipheriv("aes-256-gcm", secret(), iv);
-  const data = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url");
-}
-function read(value?: string) {
-  if (!value) return;
-  try {
-    const b = Buffer.from(value, "base64url"),
-      d = createDecipheriv("aes-256-gcm", secret(), b.subarray(0, 12));
-    d.setAuthTag(b.subarray(12, 28));
-    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString();
-  } catch {
-    return;
-  }
-}
 function clear(response: NextResponse) {
   response.cookies.set(cookie, "", { ...options, maxAge: 0 });
   return response;
@@ -125,6 +96,14 @@ async function proxy(
       route === "offense/history");
   if (!token && requiresSession) return fail("Sign in to continue.", 401);
   let suffix = "";
+  if (route === "offense/history" || route === "tutor/history") {
+    const before = req.nextUrl.searchParams.get("before_id");
+    if (before !== null) {
+      if (!/^[1-9]\d*$/.test(before) || !Number.isSafeInteger(Number(before)))
+        return fail("Invalid history cursor.", 400);
+      suffix = "?before_id=" + before;
+    }
+  }
   if (route === "offense/law-map") {
     const search = new URLSearchParams();
     for (const key of ["query", "act", "section"]) {

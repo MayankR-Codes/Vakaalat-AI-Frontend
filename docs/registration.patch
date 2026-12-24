@@ -1,0 +1,167 @@
+--- a/backend/app/api/v1/auth.py
++++ b/backend/app/api/v1/auth.py
+@@ -1,12 +1,19 @@
+ """Free account registration, sign-in, and profile endpoints."""
+ 
+-from fastapi import APIRouter, Depends, HTTPException, status
++import os
++import secrets
++import string
++import time
++
++from pydantic import BaseModel, EmailStr, Field
++from fastapi import Header, APIRouter, Depends, HTTPException, status
+ from sqlalchemy.orm import Session
+ 
+ from ...api.deps import get_current_user
+ from .google_auth import GoogleIdentity, google_router
+ from ...db.database import get_db
+ from ...models.user import (
++    PasswordResetState,
+     TokenResponse,
+     User,
+     UserCreate,
+@@ -24,19 +31,59 @@
+ auth_router.include_router(google_router)
+ 
+ 
++def require_verified_request(x_registration_key: str = Header(default="")):
++    expected = os.getenv("REGISTRATION_KEY")
++    if not expected or not secrets.compare_digest(
++        x_registration_key.encode(), expected.encode()
++    ):
++        raise HTTPException(403, "Verify your email through Vakalat first.")
++
++
++def validate_new_password(password: str):
++    if len(password.encode("utf-8")) > BCRYPT_MAX_PASSWORD_BYTES:
++        raise HTTPException(422, "Use at most 72 bytes for the password.")
++    groups = (string.ascii_uppercase, string.ascii_lowercase, string.digits, string.punctuation)
++    if len(password) < 6 or not all(any(c in group for c in password) for group in groups):
++        raise HTTPException(422, "Use at least six characters including uppercase, lowercase, a number and a symbol.")
++
++
++class PasswordReset(BaseModel):
++    email: EmailStr
++    password: str = Field(min_length=6, max_length=128)
++    verified_at_ms: int
++
++
++@auth_router.post("/reset-password", dependencies=[Depends(require_verified_request)])
++def reset_password(request: PasswordReset, db: Session = Depends(get_db)):
++    validate_new_password(request.password)
++    user = db.query(User).filter(User.email == request.email).with_for_update().first()
++    if not user or not user.is_active:
++        raise HTTPException(404, "No active account for this email. Check the address.")
++    state = db.get(PasswordResetState, user.id)
++    now = time.time_ns() // 1_000_000
++    if not -30000 <= now - request.verified_at_ms < 600000 or (
++        state and request.verified_at_ms <= state.changed_ms
++    ):
++        raise HTTPException(403, "Verification expired. Request another code.")
++    user.hashed_password = hash_password(request.password)
++    if not state:
++        state = PasswordResetState(user_id=user.id)
++        db.add(state)
++    state.changed_ms = max(request.verified_at_ms, time.time_ns() // 1_000_000)
++    db.commit()
++    return {"ok": True}
++
++
+ @auth_router.post(
+     "/register",
++    dependencies=[Depends(require_verified_request)],
+     response_model=TokenResponse,
+     status_code=status.HTTP_201_CREATED,
+     summary="Register New User",
+ )
+ def register_user(request: UserCreate, db: Session = Depends(get_db)):
+     """Creates a new user account and returns a JWT access token."""
+-    if len(request.password.encode("utf-8")) > BCRYPT_MAX_PASSWORD_BYTES:
+-        raise HTTPException(
+-            status_code=422,
+-            detail="Password must be at most 72 bytes when encoded as UTF-8.",
+-        )
++    validate_new_password(request.password)
+ 
+     existing = db.query(User).filter(User.email == request.email).first()
+     if existing:
+--- a/backend/app/models/user.py
++++ b/backend/app/models/user.py
+@@ -3,7 +3,7 @@
+ from datetime import datetime, timezone
+ 
+ from pydantic import BaseModel, EmailStr, Field
+-from sqlalchemy import Boolean, Column, DateTime, Integer, String
++from sqlalchemy import BigInteger, ForeignKey, Boolean, Column, DateTime, Integer, String
+ 
+ from ..db.database import Base
+ 
+@@ -38,6 +38,17 @@
+ # PYDANTIC V2 SCHEMAS
+ # ─────────────────────────────────────────────────────────────────────────────
+ 
++class PasswordResetState(Base):
++    __tablename__ = "password_reset_state"
++    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
++    changed_ms = Column(BigInteger, nullable=False)
++
++
++def session_revoked(db, user_id, claims):
++    state = db.get(PasswordResetState, user_id)
++    return state is not None and claims.get("issued_ms", 0) <= state.changed_ms
++
++
+ class UserCreate(BaseModel):
+     """Request body for POST /api/v1/auth/register"""
+     email: EmailStr = Field(..., description="User email address.")
+--- a/backend/app/services/auth_service.py
++++ b/backend/app/services/auth_service.py
+@@ -41,6 +41,7 @@
+     payload = {
+         "sub": str(subject),
+         "exp": expire,
++        "issued_ms": int(datetime.now(timezone.utc).timestamp() * 1000),
+         "iat": datetime.now(timezone.utc),
+     }
+     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+--- a/backend/app/api/deps.py
++++ b/backend/app/api/deps.py
+@@ -5,7 +5,7 @@
+ from sqlalchemy.orm import Session
+ 
+ from ..db.database import get_db
+-from ..models.user import User
++from ..models.user import User, session_revoked
+ from ..services.auth_service import decode_access_token
+ 
+ bearer_scheme = HTTPBearer(auto_error=False)
+@@ -34,7 +34,7 @@
+         )
+ 
+     user = db.query(User).filter(User.id == int(payload["sub"])).first()
+-    if not user or not user.is_active:
++    if not user or not user.is_active or session_revoked(db, user.id, payload):
+         raise HTTPException(
+             status_code=status.HTTP_401_UNAUTHORIZED,
+             detail="User account not found or inactive.",
+--- a/backend/app/api/v1/google_auth.py
++++ b/backend/app/api/v1/google_auth.py
+@@ -19,7 +19,7 @@
+ 
+ from ... import config
+ from ...db.database import Base, get_db
+-from ...models.user import TokenResponse, User, UserResponse
++from ...models.user import session_revoked, TokenResponse, User, UserResponse
+ from ...services.auth_service import create_access_token, decode_access_token, hash_password
+ 
+ google_router = APIRouter(prefix="/google")
+@@ -187,6 +187,8 @@
+         if not claims or not str(claims.get("sub", "")).isdecimal():
+             raise HTTPException(401, "Sign in again to link Google.")
+         link_id = int(claims["sub"])
++        if session_revoked(db, link_id, claims):
++            raise HTTPException(401, "Sign in again to link Google.")
+ 
+     linked = db.get(GoogleIdentity, identity.subject)
+     if linked:

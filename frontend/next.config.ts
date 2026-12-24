@@ -3,6 +3,10 @@ const config: NextConfig = {
   env: {
     NEXT_PUBLIC_UPLOAD_MB: process.env.VERCEL === "1" ? "4" : "25",
   },
+  serverExternalPackages: ["nodemailer"],
+  outputFileTracingIncludes: {
+    "/api/v1/**": ["./node_modules/nodemailer/**/*"],
+  },
   devIndicators: false,
   poweredByHeader: false,
   async headers() {

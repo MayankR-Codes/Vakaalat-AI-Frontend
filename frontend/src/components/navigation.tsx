@@ -10,6 +10,9 @@ import {
 } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  Github,
+  Instagram,
+  Linkedin,
   ArrowUpRight,
   BookOpen,
   ClipboardCheck,
@@ -25,7 +28,7 @@ import {
   UserRound,
   X,
   ArrowRightLeft,
-  ChevronDown,
+  Mail,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useSession } from "./session";
@@ -151,7 +154,9 @@ function MobileHeaderMenu({ children }: { children: ReactNode }) {
             className="mobile-menu"
             aria-label={open ? "Close menu" : "Open navigation"}
           >
-            <span aria-hidden="true" className="menu-lines"><span /></span>
+            <span aria-hidden="true" className="menu-lines">
+              <span />
+            </span>
           </Button>
         </Dialog.Trigger>
         <Dialog.Content
@@ -168,13 +173,7 @@ function MobileHeaderMenu({ children }: { children: ReactNode }) {
     </div>
   );
 }
-function HeaderMenu({
-  account = false,
-  children,
-}: {
-  account?: boolean;
-  children: ReactNode;
-}) {
+function HeaderMenu({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -197,7 +196,7 @@ function HeaderMenu({
   return (
     <div
       ref={root}
-      className={account ? "account-menu" : "tools-menu"}
+      className="account-menu"
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false);
       }}
@@ -209,15 +208,9 @@ function HeaderMenu({
         }
       }}
     >
-      {account ? (
-        <Button size="icon" aria-label="Account menu" {...trigger}>
-          <UserRound />
-        </Button>
-      ) : (
-        <button {...trigger}>
-          Tools <ChevronDown size={15} />
-        </button>
-      )}
+      <Button size="icon" aria-label="Account menu" {...trigger}>
+        <UserRound />
+      </Button>
       {expanded && <div className="drop">{children}</div>}
     </div>
   );
@@ -261,19 +254,12 @@ export function PublicHeader() {
 
   const nav = (
     <nav className="sitenav" aria-label="Site">
-      <HeaderMenu>
-        {tools.map(({ title, icon: Icon, href }) => (
-          <Link key={href} href={href}>
-            <Icon />
-            {title}
-          </Link>
-        ))}
-      </HeaderMenu>
+      <Link href="/#tools">Tools</Link>
+      <Link href="/app">Workspace</Link>
       <Link href="/#sources">How it works</Link>
       <Link aria-current={path === "/about" ? "page" : undefined} href="/about">
         About
       </Link>
-      <Link href="/#faq">FAQ</Link>
     </nav>
   );
   const account = profile?.user ? (
@@ -283,7 +269,6 @@ export function PublicHeader() {
       Sign in
     </Link>
   );
-  const workspace = <Link href="/app">Workspace</Link>;
   return (
     <header
       className={landing ? "site-header landing-header" : "site-header"}
@@ -293,20 +278,22 @@ export function PublicHeader() {
         <Brand label={landing ? "Vakalat AI" : undefined} />
         {nav}
         <div className="head-actions" inert={floating}>
-          {account}
-          <Button asChild>{workspace}</Button>
+          <Link
+            className="header-account-button"
+            href={profile?.user ? "/app/account" : "/login"}
+            aria-current={path === (profile?.user ? "/app/account" : "/login") ? "page" : undefined}
+          >
+            <span>{profile?.user ? "Account" : "Sign in"}</span>
+            <span className="header-account-icon"><UserRound size={18} aria-hidden /></span>
+          </Link>
         </div>
         <MobileHeaderMenu>
           {nav}
           {account}
-          <Button asChild>{workspace}</Button>
         </MobileHeaderMenu>
         {landing && (
           <div className="account-slot" inert={!floating}>
-            <HeaderMenu account key={String(floating)}>
-              {account}
-              {workspace}
-            </HeaderMenu>
+            <HeaderMenu key={String(floating)}>{account}</HeaderMenu>
           </div>
         )}
       </div>
@@ -315,12 +302,69 @@ export function PublicHeader() {
 }
 export function Footer() {
   return (
-    <footer>
-      <div className="wrap row">
-        <Brand />
-        <span>For legal information and study</span>
-        <Link href="/about">About</Link>
-        <Link href="/privacy">Privacy</Link>
+    <footer className="site-footer">
+      <div className="wrap">
+        <div className="footer-columns">
+          <div className="footer-description">
+            <Brand />
+            <p>
+              Explore Indian law in plain language. Find relevant sections, read
+              the original Acts and practise writing legal answers.
+            </p>
+          </div>
+          <nav aria-label="Vakalat resources">
+            <h3>Explore</h3>
+            <Link href="/#tools">Tools</Link>
+            <Link href="/#faq">FAQs</Link>
+            <Link href="/#feedback">Share feedback</Link>
+          </nav>
+          <nav aria-label="About Vakalat">
+            <h3>Information</h3>
+            <Link href="/about">About us</Link>
+            <Link href="/privacy">Privacy policy</Link>
+          </nav>
+          <nav aria-label="Mayank Rana on social media">
+            <h3>Connect with Mayank</h3>
+            <a
+              href="https://www.linkedin.com/in/mayank-rana-mr/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Linkedin />
+              LinkedIn
+            </a>
+            <a
+              href="https://github.com/MayankR-Codes"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Github />
+              GitHub
+            </a>
+            <a
+              href="https://www.instagram.com/sleepy._.mayank/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Instagram />
+              Instagram
+            </a>
+            <a
+              className="footer-email"
+              href="mailto:mayank.rana.mr12@gmail.com"
+            >
+              <Mail />
+              Gmail
+            </a>
+          </nav>
+        </div>
+        <div className="footer-credit">
+          <p>
+            Made by <strong>Mayank Rana</strong> for law students and anyone
+            learning about their rights in India.
+          </p>
+          <p>&copy; {new Date().getFullYear()} Vakalat AI</p>
+        </div>
       </div>
     </footer>
   );

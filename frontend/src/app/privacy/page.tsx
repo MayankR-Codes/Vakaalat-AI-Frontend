@@ -37,6 +37,14 @@ export default function Privacy() {
           Review-first transcription lets you edit the returned text before
           submitting it for analysis.
         </p>
+        <h2>Website feedback</h2>
+        <p>
+          When you share feedback, we store your comment, optional star rating,
+          submission time and a random reference number in our Neon PostgreSQL
+          database. We use this feedback to improve Vakalat. The form does not
+          attach your account details. Please leave out personal and confidential
+          information.
+        </p>
         <h2>What is kept</h2>
         <p>
           Account details and quiz scores are retrieved from the connected

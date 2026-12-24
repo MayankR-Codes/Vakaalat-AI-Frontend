@@ -119,6 +119,11 @@ export type Transcript = { text: string; detected_language: string };
 export type Responses = {
   "auth/session": Profile;
   "auth/login": User;
+  "auth/send-reset-code": { ok: true };
+  "auth/check-reset-code": { ok: true };
+  "auth/reset-password": { ok: true };
+  "auth/send-code": { ok: true };
+  "auth/check-code": { ok: true };
   "auth/register": User;
   "auth/subscribe": User;
   "auth/logout": { ok: true };

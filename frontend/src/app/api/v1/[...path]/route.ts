@@ -1,3 +1,4 @@
+import { verificationRequest, clearVerification } from "@/lib/signup";
 import { NextRequest, NextResponse } from "next/server";
 import { multipartBytes, uploadMB } from "@/lib/upload-limits";
 import {
@@ -28,6 +29,11 @@ const files = new Set([
 const posts = new Set([
   "auth/login",
   "auth/register",
+  "auth/send-code",
+  "auth/check-code",
+  "auth/send-reset-code",
+  "auth/check-reset-code",
+  "auth/reset-password",
   "auth/logout",
   "auth/subscribe",
   "offense/identify",
@@ -90,7 +96,16 @@ async function proxy(
           }),
         )
       : json({ user: null, access: false });
+  const verification = [
+    "auth/send-code",
+    "auth/check-code",
+    "auth/send-reset-code",
+    "auth/check-reset-code",
+    "auth/reset-password",
+    "auth/register",
+  ].includes(route);
   const requiresSession =
+    !verification &&
     !login &&
     (route.startsWith("tutor/") ||
       route.startsWith("auth/") ||
@@ -145,12 +160,18 @@ async function proxy(
   const accessController = session ? new AbortController() : undefined;
   try {
     if (login) secret();
+    const body = verification
+      ? await verificationRequest(req, route, outgoing)
+      : post
+        ? await req.arrayBuffer()
+        : undefined;
+    if (body instanceof NextResponse) return body;
     const init = {
       headers: outgoing,
       method: req.method,
       redirect: "error",
       cache: "no-store",
-      body: post ? await req.arrayBuffer() : undefined,
+      body,
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(240000)]),
     } satisfies RequestInit;
     // Both checks use the same token. Preserve profile error handling even
@@ -201,8 +222,14 @@ async function proxy(
         headers: { ...headers, "Content-Type": "audio/mpeg" },
       });
     const data = await res.json();
+    if (route === "auth/reset-password") {
+      const reply = json({ ok: true });
+      clearVerification(reply, true);
+      return clear(reply);
+    }
     if (login) {
       const reply = json(data.user, res.status);
+      if (route === "auth/register") clearVerification(reply, false);
       reply.cookies.set(cookie, wrap(data.access_token), options);
       return reply;
     }

@@ -1,3 +1,4 @@
+import { Feedback } from "@/components/website-feedback";
 import { PublicHeader, Footer, ToolList } from "@/components/navigation";
 import { Hero, Demo } from "@/components/landing";
 import { Plus } from "lucide-react";
@@ -54,6 +55,7 @@ export default function Home() {
             ))}
           </div>
         </section>
+        <Feedback />
       </main>
       <Footer />
     </>

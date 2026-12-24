@@ -1447,3 +1447,38 @@ progress::-webkit-progress-bar {
     font-size: 1.3rem;
   }
 }
+
+.signup-address {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  margin: 12px 0 18px;
+}
+.signup-address .btn {
+  display: flex;
+  padding-left: 0;
+}
+
+@media (min-width: 920px) and (max-height: 720px) {
+  .auth-page { padding-block: 80px 20px; }
+  .auth-wrap .auth-card { padding-block: 26px; margin-block: 12px; }
+}
+
+.auth-label { display: flex; align-items: baseline; justify-content: space-between; }
+.auth-link { font-size: .875rem; font-weight: 600; color: var(--teal); cursor: pointer; }
+.auth-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+#password-rules {
+  margin: 5px 0 0;
+  padding: 9px 12px;
+  background: #f4f7f5;
+  border-radius: 10px;
+  font-size: .8125rem;
+  line-height: 20px;
+  color: #475854;
+  list-style: none;
+}
+#password-rules li { display: flex; align-items: center; gap: 6px; }
+#password-rules li > span:first-child { display: grid; width: 14px; place-items: center; }
+#password-rules .met { color: #126048; font-weight: 550; }
+.reset-success { padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; background: #e8f6ed; color: #125138; font-size: .875rem; }
+.auth-card:has(#password-rules) .signup-address { margin-block: 0 12px; }
+.auth-card:has(#password-rules) .signup-address .btn { display: inline-flex; margin-left: 8px; min-height: 28px; }

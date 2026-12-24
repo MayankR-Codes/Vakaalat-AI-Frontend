@@ -18,6 +18,10 @@ test("responsive landing and sample question handoff", async ({
     ).toBeLessThanOrEqual(width);
   }
   await expect(page.locator(".tools-list > a")).toHaveCount(5);
+  await expect(page.getByRole("link", { name: "Gmail" })).toHaveAttribute(
+    "href", "mailto:mayank.rana.mr12@gmail.com",
+  );
+  await expect(page.locator(".photobox .sample")).toHaveCount(1);
   await expect(page.locator("#example-source")).toContainText(
     "Section 2(t) · PDF page 3",
   );

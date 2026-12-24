@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { cookie, wrap } from "../src/lib/web-session";
 import { randomUUID } from "node:crypto";
 
 test.skip(
@@ -10,17 +11,34 @@ const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 const profile = () => ({
   email: "pw-" + randomUUID() + "@example.org",
-  password: randomUUID(),
+  password: "Aa1!" + randomUUID(),
   full_name: "Test Reader",
 });
+
+// Local AI tests use synthetic addresses. Simulate the email provider approval
+// with the local test server's WEB_SESSION_KEY, never a production credential.
+async function approveTestEmail(page: Page, email: string) {
+  const url = process.env.WEB_URL || "http://127.0.0.1:3000";
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
+    throw new Error("Use a local test server for LIVE_AI.");
+  await page.context().addCookies([
+    {
+      name: cookie + "-signup",
+      value: wrap(String(Date.now() + 600000), "signup:" + email),
+      httpOnly: true,
+      url,
+    },
+  ]);
+}
 
 async function account(page: Page) {
   const user = profile();
   const req = page.context().request;
   const headers = { Origin: process.env.WEB_URL || "http://127.0.0.1:3000" };
+  await approveTestEmail(page, user.email);
   const result = await req.post("/api/v1/auth/register", {
     headers,
-    data: user,
+    data: { ...user, confirm_password: user.password },
   });
   expect(result.status()).toBe(201);
   expect(await result.json()).not.toHaveProperty("access_token");
@@ -54,7 +72,18 @@ test("register, access, activation, tutor, sources, modes, sign out and login", 
   await p.getByText("Create account", { exact: true }).click();
   await p.getByLabel("Full name").fill(user.full_name);
   await p.getByLabel("Email", { exact: true }).fill(user.email);
+  await p.route("**/auth/send-code", (route) =>
+    route.fulfill({ json: { ok: true } }),
+  );
+  await p.route("**/auth/check-code", async (route) => {
+    await approveTestEmail(p, user.email);
+    await route.fulfill({ json: { ok: true } });
+  });
+  await button(p, "Send code").click();
+  await p.getByLabel("Verification code").fill("012345");
+  await button(p, "Verify email").click();
   await p.getByLabel("Password", { exact: true }).fill(user.password);
+  await p.getByLabel("Confirm password", { exact: true }).fill(user.password);
   await button(p, "Create account").click();
   await expect(p.getByText("Tutor access required")).toBeVisible();
   await p.getByText("Check access", { exact: true }).click();

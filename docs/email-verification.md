@@ -28,4 +28,10 @@ On the login page choose **Forgot password?** and request a code. Enter it in th
 
 Both services require at least six characters including an uppercase ASCII letter, a lowercase ASCII letter, a digit and an ASCII punctuation character. The bcrypt input limit is 72 UTF-8 bytes.
 
+## Production troubleshooting
+
+The frontend uses one Neon connection for both OTP and feedback: `OTP_DATABASE_URL` when set, otherwise `FEEDBACK_DATABASE_URL`. Point it at the production `vakalat_db` containing `website_feedback`, `email_verification_codes` and `email_verification_budget`. Set `SMTP_PORT=587` (default, mandatory STARTTLS) or `465` (implicit TLS). Both routes log only safe diagnostic fields (stage, provider code and status) to Vercel Runtime Logs, not credentials, message text, email addresses or codes. A `smtp.delivery` error with `EAUTH` / `535` indicates Gmail authentication failed; verify the sending account and its current Google App Password. `neon.query` with SQLSTATE `28P01` or `DATABASE_AUTH_FAILED` indicates database authentication failed. Copy the current connection string from the correct Neon branch, database and role. Do not reset a shared role password without updating every service using it. `42P01` indicates a missing table. Environment changes require a new Vercel deployment.
+
+Run `npm run check:services` from `frontend` on a network that can reach Neon and Gmail SMTP to check the local `.env.local` credentials. It only checks table existence and SMTP authentication; it does not send mail or modify the database. Test production separately after deploying, since Vercel stores different environment variables.
+
 Nodemailer sends six-digit codes over Gmail SMTP. Neon stores keyed hashes (never plaintext codes), separately for sign-up and reset, with ten-minute expiry, five check attempts, a 60-second resend cooldown, five sends per hour per recipient and purpose, and a project-wide budget of 200 sends per UTC day. Correct codes can be redeemed once. Review expired OTP records periodically as part of database maintenance. Gmail and hosting quotas apply independently.

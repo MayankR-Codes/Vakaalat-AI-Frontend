@@ -1,35 +1,12 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
-import { createRequire } from "node:module";
+import { createTransport } from "nodemailer";
 import { secret } from "./web-session";
-
-// Use the existing server-only Neon credentials. Never expose them to browsers.
-async function sql(query: string, params: (string | null)[] = []) {
-  const connection =
-    process.env.OTP_DATABASE_URL || process.env.FEEDBACK_DATABASE_URL;
-  if (!connection) throw new Error("Missing OTP database");
-  const db = new URL(connection);
-  if (!db.hostname.endsWith(".neon.tech") || db.pathname !== "/vakalat_db")
-    throw new Error("Invalid OTP database");
-  const response = await fetch(
-    "https://" + db.hostname.replace(/^[^.]+\./, "api.") + "/sql",
-    {
-      method: "POST",
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        "Content-Type": "application/json",
-        "Neon-Connection-String": connection,
-      },
-      body: JSON.stringify({ query, params }),
-    },
-  );
-  if (!response.ok) throw new Error("OTP database unavailable");
-  const data = await response.json();
-  if (!Array.isArray(data.rows))
-    throw new Error("Invalid OTP database response");
-  return data.rows as Record<string, unknown>[];
-}
+import { neonSql as sql } from "./neon-sql";
+import {
+  logServiceFailure,
+  providerFailure,
+  ServiceError,
+} from "./service-diagnostics";
 
 const digest = (...parts: string[]) =>
   createHmac("sha256", secret()).update(JSON.stringify(parts)).digest("hex");
@@ -69,11 +46,16 @@ export async function verifyCode(email: string, reset: boolean, code: string) {
     recipient(email, reset),
     codeHash(email, reset, code),
   ]);
-  return rows[0]?.approved === true;
+  // The Neon HTTP response can carry PostgreSQL booleans as raw text.
+  const approved = rows[0]?.approved;
+  return approved === true || approved === "t" || approved === "true";
 }
 
 export function smtpConfigured() {
-  return !!(process.env.SMTP_USER && process.env.SMTP_APP_PASSWORD);
+  return !!(
+    process.env.SMTP_USER?.trim() &&
+    process.env.SMTP_APP_PASSWORD?.replace(/\s/g, "")
+  );
 }
 
 type MailSender = (
@@ -94,26 +76,39 @@ export function verificationMessage(reset: boolean, code: string) {
     html: `<div style="background:#f5f1e8;padding:28px 12px;font-family:Arial,sans-serif;color:#132436"><div style="max-width:480px;margin:auto;background:#fffef9;border:1px solid #e1dbcf;border-radius:16px;padding:28px"><p style="color:#12675d;font-size:24px;font-weight:bold;margin:0 0 24px">Vakalat AI</p><h1 style="font-size:22px;margin:0 0 12px">${subject}</h1><p style="line-height:1.6">Use the verification code below to ${action}.</p><p style="background:#e8f2ed;color:#103631;border-radius:10px;padding:18px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p style="line-height:1.6">This code expires in 10 minutes and can only be used once. Do not share it with anyone.</p><p style="font-size:13px;color:#52605b;line-height:1.5">If you didn't request this email, you can safely ignore it.</p></div></div>`,
   };
 }
-async function sendMail(email: string, reset: boolean, code: string) {
-  // Load the installed server package at runtime. Next includes its files in deployment tracing.
-  const nodemailer = createRequire(process.cwd() + "/package.json")(
-    "nodemailer",
-  );
-  const user = process.env.SMTP_USER!;
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: { user, pass: process.env.SMTP_APP_PASSWORD!.replace(/\s/g, "") },
+export function smtpOptions() {
+  const user = process.env.SMTP_USER?.trim() || "";
+  const pass = process.env.SMTP_APP_PASSWORD?.replace(/\s/g, "") || "";
+  const port = Number(process.env.SMTP_PORT?.trim() || "587");
+  if (!user || !pass || (port !== 465 && port !== 587)) {
+    throw new ServiceError("smtp.config", "INVALID_SMTP_CONFIG");
+  }
+  return {
+    host: "smtp.gmail.com",
+    port,
+    secure: port === 465,
+    requireTLS: port === 587,
+    auth: { user, pass },
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 15000,
-  });
+  };
+}
+
+async function sendMail(email: string, reset: boolean, code: string) {
+  // A static import makes Nodemailer visible to Next's production file tracing.
+  const config = smtpOptions();
+  const transporter = createTransport(config);
   try {
     const result = await transporter.sendMail({
-      from: { name: "Vakalat AI", address: user },
+      from: { name: "Vakalat AI", address: config.auth.user },
       to: { address: email, name: "" },
       ...verificationMessage(reset, code),
     });
-    if (!result.accepted?.length) throw new Error("Email rejected");
+    if (!result.accepted?.length)
+      throw new ServiceError("smtp.delivery", "NO_RECIPIENT_ACCEPTED");
+  } catch (error) {
+    throw providerFailure("smtp.delivery", error);
   } finally {
     transporter.close();
   }
@@ -134,15 +129,25 @@ export async function issueCode(
   ]);
   if (!reserved.length) return false;
   const budget = await sql(budgetQuery);
-  if (!budget.length) return false;
-  try {
-    await deliver(email, reset, code);
-  } catch (error) {
+  if (!budget.length) {
     await sql(
       "UPDATE public.email_verification_codes SET consumed=true WHERE recipient_key=$1 AND challenge_id=$2::uuid",
       [key, challenge],
     );
-    throw error;
+    return false;
+  }
+  try {
+    await deliver(email, reset, code);
+  } catch (error) {
+    try {
+      await sql(
+        "UPDATE public.email_verification_codes SET consumed=true WHERE recipient_key=$1 AND challenge_id=$2::uuid",
+        [key, challenge],
+      );
+    } catch (cleanupError) {
+      logServiceFailure("otp-cleanup", cleanupError);
+    }
+    throw providerFailure("smtp.delivery", error);
   }
   return true;
 }

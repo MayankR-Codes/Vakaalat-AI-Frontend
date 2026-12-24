@@ -1,4 +1,5 @@
 import { verificationRequest, clearVerification } from "@/lib/signup";
+export const runtime = "nodejs";
 import { NextRequest, NextResponse } from "next/server";
 import { multipartBytes, uploadMB } from "@/lib/upload-limits";
 import {

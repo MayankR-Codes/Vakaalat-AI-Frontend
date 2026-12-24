@@ -1,8 +1,64 @@
 import { test, expect } from "@playwright/test";
 import { NextRequest } from "next/server";
 import { POST } from "../src/app/api/v1/[...path]/route";
-import { issueCode, verificationMessage } from "../src/lib/email-otp";
+import {
+  issueCode,
+  smtpOptions,
+  verificationMessage,
+} from "../src/lib/email-otp";
+import {
+  neonErrorCode,
+  providerFailure,
+  ServiceError,
+} from "../src/lib/service-diagnostics";
 import { randomBytes } from "node:crypto";
+
+test("SMTP config uses TLS and redacts raw provider failures", () => {
+  const env = process.env;
+  try {
+    process.env = {
+      ...env,
+      SMTP_USER: " reader@example.org ",
+      SMTP_APP_PASSWORD: "xxxx xxxx xxxx xxxx",
+      SMTP_PORT: "587",
+    };
+    expect(smtpOptions()).toMatchObject({
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      requireTLS: true,
+      auth: { user: "reader@example.org", pass: "xxxxxxxxxxxxxxxx" },
+    });
+    process.env.SMTP_PORT = "465";
+    expect(smtpOptions()).toMatchObject({
+      port: 465,
+      secure: true,
+      requireTLS: false,
+    });
+    process.env.SMTP_PORT = "25";
+    expect(() => smtpOptions()).toThrow(ServiceError);
+    const failure = providerFailure("smtp.delivery", {
+      code: "EAUTH",
+      responseCode: 535,
+      message: "private credential or recipient",
+    });
+    expect(failure).toMatchObject({
+      stage: "smtp.delivery",
+      code: "EAUTH",
+      status: 535,
+    });
+    expect(failure.message).not.toContain("private credential");
+    expect(
+      neonErrorCode({
+        message: 'password authentication failed for user "private"',
+      }),
+    ).toBe("DATABASE_AUTH_FAILED");
+    expect(neonErrorCode({ code: "28P01", message: "private" })).toBe("28P01");
+    expect(neonErrorCode({ message: "private credential" })).toBeUndefined();
+  } finally {
+    process.env = env;
+  }
+});
 
 test("verification emails contain the code and expiry in both formats", () => {
   for (const reset of [false, true]) {
@@ -55,7 +111,9 @@ test("signup binds provider approval to the email and strips confirmation before
         const current = stored.get(params[0]);
         if (!current || current.consumed) return Response.json({ rows: [] });
         current.consumed = current.hash === params[1];
-        return Response.json({ rows: [{ approved: current.consumed }] });
+        return Response.json({
+          rows: [{ approved: current.consumed ? "t" : "f" }],
+        });
       }
       throw new Error("Unexpected SQL");
     }

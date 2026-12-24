@@ -3,6 +3,7 @@ import { cookie, options, read, secret, wrap } from "./web-session";
 
 import { issueCode, verifyCode, smtpConfigured } from "./email-otp";
 import { passwordError } from "./password";
+import { logServiceFailure } from "./service-diagnostics";
 const signupProof = cookie + "-signup";
 const resetProof = cookie + "-reset";
 const lifetime = 600;
@@ -75,7 +76,8 @@ export async function verificationRequest(
         429,
       );
     }
-  } catch {
+  } catch (error) {
+    logServiceFailure(checking ? "otp-check" : "otp-send", error);
     return fail("Email verification failed. Please try again later.", 503);
   }
   const reply = NextResponse.json(

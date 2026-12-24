@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
+    "check:services": "node --env-file=.env.local scripts/check-services.mjs",
     "test": "playwright test"
   },
   "dependencies": {

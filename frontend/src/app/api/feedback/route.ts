@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { neonSql } from "@/lib/neon-sql";
+import { logServiceFailure } from "@/lib/service-diagnostics";
 
 const fail = (detail: string, status: number) =>
   NextResponse.json({ detail }, { status });
@@ -34,33 +36,13 @@ export async function POST(req: NextRequest) {
     return fail("Please reload the page and try again.", 400);
 
   try {
-    const connection = process.env.FEEDBACK_DATABASE_URL;
-    if (!connection) throw new Error();
-    const db = new URL(connection);
-    if (!db.hostname.endsWith(".neon.tech") || db.pathname !== "/vakalat_db")
-      throw new Error();
-    // Neon SQL over HTTPS. Only the server supplies the query and connection string.
-    const endpoint =
-      "https://" + db.hostname.replace(/^[^.]+\./, "api.") + "/sql";
-    const response = await fetch(endpoint, {
-      method: "POST",
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        "Content-Type": "application/json",
-        "Neon-Connection-String": connection,
-      },
-      body: JSON.stringify({
-        query:
-          "INSERT INTO public.website_feedback (id, rating, message) VALUES ($1::uuid, $2::smallint, $3::text) ON CONFLICT (id) DO NOTHING",
-        params: [body.id, rating === null ? null : String(rating), message],
-      }),
-    });
-    if (!response.ok || (await response.json()).command !== "INSERT")
-      throw new Error();
+    await neonSql(
+      "INSERT INTO public.website_feedback (id, rating, message) VALUES ($1::uuid, $2::smallint, $3::text) ON CONFLICT (id) DO NOTHING RETURNING id",
+      [body.id, rating === null ? null : String(rating), message],
+    );
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    logServiceFailure("feedback", error);
     return fail("We couldn't save your feedback. Please try again.", 503);
   }
 }

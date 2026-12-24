@@ -14,6 +14,7 @@ test("feedback server validates input and sends a parameterized insert", async (
     WEB_ORIGIN: origin,
     FEEDBACK_DATABASE_URL:
       "postgresql://test:test@ep-test-pooler.c-5.ap-southeast-1.aws.neon.tech/vakalat_db",
+    OTP_DATABASE_URL: "",
   };
   function send(message: string, rating: number | null, source = origin) {
     const body = JSON.stringify({ id, message, rating });
@@ -43,7 +44,7 @@ test("feedback server validates input and sends a parameterized insert", async (
         calls === 2 ? null : "4",
         calls === 3 ? "x".repeat(5000) : message,
       ]);
-      return Response.json({ command: "INSERT" });
+      return Response.json({ command: "INSERT", rows: [] });
     };
     expect((await send("  ", 4)).status).toBe(400);
     expect((await send(message, 6)).status).toBe(400);
@@ -52,6 +53,16 @@ test("feedback server validates input and sends a parameterized insert", async (
     expect((await send(message, 4)).status).toBe(200);
     expect((await send(message, null)).status).toBe(200);
     expect((await send("x".repeat(5000), 4)).status).toBe(200);
+    // In production OTP_DATABASE_URL is the verified connection for both tables.
+    process.env.OTP_DATABASE_URL =
+      "postgresql://test:working@ep-test-pooler.c-5.ap-southeast-1.aws.neon.tech/vakalat_db";
+    global.fetch = async (_url, init) => {
+      expect(new Headers(init!.headers).get("Neon-Connection-String")).toBe(
+        process.env.OTP_DATABASE_URL,
+      );
+      return Response.json({ rows: [{ id }] });
+    };
+    expect((await send(message, 4)).status).toBe(200);
     global.fetch = async () => new Response(null, { status: 500 });
     expect((await send(message, null)).status).toBe(503);
   } finally {
